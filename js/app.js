@@ -33,6 +33,7 @@ const sb=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey,{
   auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,storageKey:"hs3d-studio-auth"}});
 
 let postsVid=[],videos=[],decisoes=[],agenda=[],metas=[],metasKv=null,formatos=[],v6=null,canal="curioso",selId={curioso:null,zeca:null};
+let filaDisplay={slots:[]}; /* só exibição; nenhum job de postagem lê isto */
 let semTabelas=false, v2=null, carregouUmaVez=false, telaAtual="fila";
 let comentRot=[], v8=false; /* v8: migration_v8_roteiro.sql (roteiro_md + hs3d_script_comments + decisões de roteiro) */
 const urlCache={};
@@ -144,7 +145,7 @@ async function carregarTudo(){
       $("#vazio").hidden=false;
       $("#vazio").textContent=semTabelas?"As tabelas do painel ainda não foram criadas no Supabase (falta colar o schema.sql no SQL Editor).":"Erro ao carregar a fila: "+r.error.message; }
     else { semTabelas=false; videos=r.data||[]; }
-    const [d,a,m,k,fm,sc,pv]=await Promise.all([
+    const [d,a,m,k,fm,sc,pv,fd]=await Promise.all([
       sb.from("hs3d_decisions").select("*").order("created_at",{ascending:false}).limit(1000),
       sb.from("hs3d_schedule").select("*").order("scheduled_at",{ascending:true}).limit(500),
       sb.from("hs3d_metas").select("*").order("ordem",{ascending:true}).order("created_at",{ascending:true}),
@@ -152,7 +153,9 @@ async function carregarTudo(){
       sb.from("hs3d_formats").select("*"),
       sb.from("hs3d_script_comments").select("*").order("created_at",{ascending:false}).limit(1000),
       /* postados de verdade: vídeos que a coleta (agentes nos portais + números públicos) achou nas redes */
-      sb.from("hs3d_stats").select("channel,platform,source,video_ref,video_title,video_date,captured_at").eq("scope","video").order("captured_at",{ascending:true}).limit(10000)]);
+      sb.from("hs3d_stats").select("channel,platform,source,video_ref,video_title,video_date,captured_at").eq("scope","video").order("captured_at",{ascending:true}).limit(10000),
+      /* fila só de exibição (data/fila_display.json). Nenhum job de postagem lê este arquivo. */
+      fetch("data/fila_display.json?v=1",{cache:"no-store"}).then(r=>r.ok?r.json():{slots:[]}).catch(()=>({slots:[]}))]);
     decisoes=d.error?[]:(d.data||[]);
     mostrarAlerta();
     v2=!(faltaTabela(a.error)||faltaTabela(m.error));
@@ -163,6 +166,7 @@ async function carregarTudo(){
     /* v8 só liga com a tabela nova E a coluna roteiro_md; sem migration a aba volta ao modo antigo */
     comentRot=sc.error?[]:(sc.data||[]);
     if(!pv.error){ postsVid=pv.data||[]; postadosCache=null; }
+    filaDisplay=(fd&&Array.isArray(fd.slots))?fd:{slots:[]};
     v8=!sc.error&&!semTabelas&&(!videos.length||Object.prototype.hasOwnProperty.call(videos[0],"roteiro_md"));
     $("#faixaV2").hidden=v2||semTabelas;
     $("#faixaV2").textContent="Falta rodar o migration_v2.sql no Supabase (projeto hs3d › SQL Editor). Até lá: metas, agenda e “Criar do zero” ficam só para leitura.";
@@ -469,6 +473,49 @@ const postadosNaSemana=canal=>[...diasDaSemanaSP()].reduce((s,d)=>s+contarPostad
 
 /* cadência padrão de exibição (fallback; a agenda e a meta salva continuam valendo) */
 const CADENCIA={curioso:{por_dia:3,horarios:["12:00","15:00","19:00"]},zeca:{por_dia:1,horarios:["21:00"]}};
+/* Fila datada só de exibição: NÃO usa hs3d_schedule (isso dispararia os jobs do Mac).
+   Fonte 1: data/fila_display.json. Fonte 2 (reserva): "slot AAAA-MM-DD HH:MM" / "Agenda pretendida" no stage_note.
+   Se o vídeo já tiver linha em hs3d_schedule (ex.: z01 liberado), a agenda real prevalece e não se duplica. */
+function parseSlotNota(t){
+  t=String(t||"");
+  let m=t.match(/slot(?:\s+provis[oó]rio)?\s+(\d{4})-(\d{2})-(\d{2})\s+(\d{1,2}):(\d{2})/i);
+  if(m) return {dia:`${m[1]}-${m[2]}-${m[3]}`,hora:`${m[4].padStart(2,"0")}:${m[5]}`};
+  m=t.match(/agenda\s+pretendida:?\s*(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?(?:\s*(?:às\s*)?(\d{1,2})(?:[:h](\d{2})?)?)?/i);
+  return m?{dia:`${m[3]||hojeSP().slice(0,4)}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`,hora:m[4]?`${m[4].padStart(2,"0")}:${m[5]||"00"}`:""}:null;
+}
+function videoDaFila(s){
+  if(!s) return null;
+  if(s.video_id||s.id){ const v=videos.find(x=>x.id===(s.video_id||s.id)); if(v) return v; }
+  const ep=String(s.episode||"").toLowerCase(), ch=s.channel||s.canal;
+  if(!ep) return null;
+  const epn=ep.replace(/^ep/,"ep");
+  return videos.find(v=>{
+    if(ch&&v.channel!==ch) return false;
+    const id=String(v.id||"").toLowerCase(), ev=String(v.episode||"").toLowerCase();
+    return id.includes("/"+epn+"_")||id.includes("/"+epn+"/")||id.endsWith("/"+epn)||id.includes(epn+"_")||ev===ep||ev===epn||ev.includes(epn);
+  })||null;
+}
+function slotsDisplay(){
+  const hoje=hojeSP(), out=[], seen=new Set();
+  const add=s=>{
+    if(!s||!s.dia||s.dia<hoje) return;
+    const k=(s.id||s.episode||"")+"|"+s.dia+"|"+(s.hora||"");
+    if(seen.has(k)) return; seen.add(k); out.push(s);
+  };
+  (filaDisplay.slots||[]).forEach(s=>{
+    const v=videoDaFila(s), st=s.status||(v&&v.status)||"";
+    add({id:v?v.id:s.video_id,canal:s.channel||(v&&v.channel),dia:s.date||s.dia,hora:s.time||s.hora||"",
+      episode:s.episode,title:(v&&v.title)||s.title,status:st,aguarda:st==="aguardando",display:true});
+  });
+  const ja=new Set(out.map(s=>s.id).filter(Boolean));
+  videos.forEach(v=>{
+    if(ja.has(v.id)||(v.status!=="aprovado"&&v.status!=="aguardando")) return;
+    const q=parseSlotNota(v.stage_note); if(!q||q.dia<hoje) return;
+    add({id:v.id,canal:v.channel,dia:q.dia,hora:q.hora,title:v.title,status:v.status,aguarda:v.status==="aguardando",display:true,viaNota:true});
+  });
+  return out;
+}
+const rotuloFila=s=>s&&s.aguarda?"previsto · espera tua aprovação":"na fila · espera pode postar";
 /* um registro por canal: horários da meta casados com a agenda de hoje (usado pela aba Hoje e pelo painel da home) */
 function dadosHoje(){
   const hoje=hojeSP();
@@ -496,12 +543,27 @@ function dadosHoje(){
       const s=(p.hora&&livres.filter(x=>minutos(x.h)<=minutos(p.hora)+60).pop())||livres[0];
       if(s) s.post=p; else slots.push({h:p.hora||"—",its:[],meta:false,post:p,semHora:true});
     });
+    /* preenche horários vagos com a fila só de exibição (não cria hs3d_schedule).
+       Se o vídeo já está na agenda real (ex.: z01), a agenda prevalece e não se duplica. */
+    const disp=slotsDisplay().filter(s=>s.canal===k&&s.dia===hoje);
+    const jaNaAgenda=new Set(slots.flatMap(s=>(s.its||[]).map(i=>i.video_id)));
+    const usadosDisp=new Set(disp.filter(x=>jaNaAgenda.has(x.id)).map(x=>x.id+"|"+(x.hora||"")));
+    slots.forEach(s=>{
+      if(s.post||(s.its&&s.its.length)) return;
+      const prox=disp.filter(x=>!usadosDisp.has(x.id+"|"+x.hora)&&!jaNaAgenda.has(x.id)&&x.hora&&Math.abs(minutos(x.hora)-minutos(s.h))<=90)
+        .sort((a,b)=>Math.abs(minutos(a.hora)-minutos(s.h))-Math.abs(minutos(b.hora)-minutos(s.h)))[0];
+      if(prox){ usadosDisp.add(prox.id+"|"+prox.hora); s.fila=prox; }
+    });
+    disp.filter(x=>!usadosDisp.has(x.id+"|"+(x.hora||""))&&!jaNaAgenda.has(x.id)).forEach(x=>{
+      slots.push({h:x.hora||"—",its:[],meta:false,fila:x});
+    });
+    slots.sort((a,b)=>minutos(a.h)-minutos(b.h));
     return {k,nome:c.nome,hs,ehCanalVideo:k in CANAL,slots,meta,feitos:posts.length,
       produzidos:videos.filter(v=>v.channel===k&&diaSP(v.produced_at)===hoje).length};
   });
 }
 const reguaHTML=(slots,agoraMin,vivo)=>`<div class="regua${vivo?" vivo":""}" aria-hidden="true"><span class="agora" style="--x:${agoraMin/1440}"></span>${
-  slots.filter(s=>!s.semHora).map(s=>`<i class="${s.post||s.its.length?"cheio":"vago"}" style="--x:${minutos(s.h)/1440}" title="${esc(s.h)}"></i>`).join("")}<em style="--x:0">0h</em><em style="--x:.25">6h</em><em style="--x:.5">12h</em><em style="--x:.75">18h</em></div>`;
+  slots.filter(s=>!s.semHora).map(s=>`<i class="${s.post||s.its.length||s.fila?"cheio":"vago"}" style="--x:${minutos(s.h)/1440}" title="${esc(s.h)}"></i>`).join("")}<em style="--x:0">0h</em><em style="--x:.25">6h</em><em style="--x:.5">12h</em><em style="--x:.75">18h</em></div>`;
 function renderHoje(){
   const box=$("#hoje"), agoraMin=agoraMinSP();
   $("#hojeTitulo").textContent="Hoje, "+new Date().toLocaleDateString("pt-BR",{timeZone:TZ,weekday:"long",day:"2-digit",month:"2-digit"});
@@ -520,10 +582,16 @@ function renderHoje(){
       if(s.post) return `<li class="slot2 cheio postado ${passou?"passou":""}">
         <b class="hh">${esc(s.h)}</b><span class="pt"></span>
         <span class="tx"><strong>${esc(s.post.titulo)}</strong><small>postado hoje${s.post.hora?" às "+esc(s.post.hora):""}${s.semHora?" · além dos horários da meta":""}${s.post.aprox?" · visto pela coleta":""}${linksHTML(s.post)}</small></span></li>`;
-      return `<li class="slot2 ${s.its.length?"cheio":"vago"} ${passou?"passou":""}">
+      if(s.its.length) return `<li class="slot2 cheio ${passou?"passou":""}">
         <b class="hh">${esc(s.h)}</b><span class="pt"></span>
         <span class="tx">${v?`<strong>${esc(v.title)}</strong><small>${passou?"agendado, ainda não apareceu como postado":"agendado"} · ${esc(pl)}${s.meta?"":" · fora dos horários da meta"}</small>`
-          :`<strong>Vago</strong><small>${passou?"horário já passou sem vídeo postado":"nenhum vídeo postado ou agendado ainda"}</small>`}</span></li>`;}).join("");
+          :`<strong>Agendado</strong><small>${esc(pl)||"horário salvo no painel"}</small>`}</span></li>`;
+      if(s.fila){ const fv=videos.find(x=>x.id===s.fila.id)||{title:s.fila.title}; return `<li class="slot2 cheio fila ${passou?"passou":""}">
+        <b class="hh">${esc(s.h)}</b><span class="pt"></span>
+        <span class="tx"><strong>${esc(fv.title||s.fila.title||s.fila.episode)}</strong><small>${esc(rotuloFila(s.fila))}</small></span></li>`; }
+      return `<li class="slot2 vago ${passou?"passou":""}">
+        <b class="hh">${esc(s.h)}</b><span class="pt"></span>
+        <span class="tx"><strong>Vago</strong><small>${passou?"horário já passou sem vídeo postado":"nenhum vídeo postado ou na fila ainda"}</small></span></li>`;}).join("");
     return `<div class="dia-canal ${k}">
       <div class="dc-topo"><h2>${esc(nome)}</h2>
         <span class="placar"><b>${feitos}</b>/${meta||"–"} <small>postados hoje</small></span>
@@ -553,8 +621,9 @@ function renderHojeMini(){
     const linhas=slots.map(s=>{
       const passou=minutos(s.h)<agoraMin;
       const v=s.its.length?videos.find(x=>x.id===s.its[0].video_id):null;
-      const txt=s.post?`${esc(s.post.titulo)} <em class="post-tag">postado${s.post.hora?" "+esc(s.post.hora):""}</em>${linksHTML(s.post)}`:v?`${esc(v.title)} <em class="ag-tag">${passou?"não saiu":"agendado"}</em>`:s.its.length?(passou?"Agendado, não saiu":"Agendado"):passou?"Vago, já passou":"Vago";
-      return `<li class="${s.post||s.its.length?"cheio":"vago"}${s.post?" postado":""}${passou?" passou":""}${s===proxima?" agora":""}"><b>${esc(s.h)}</b><span class="pt"></span><span class="tx">${txt}${s===proxima&&!s.post?` <em class="agora-tag">próximo</em>`:""}</span></li>`;}).join("");
+      const fv=s.fila?(videos.find(x=>x.id===s.fila.id)||{title:s.fila.title}):null;
+      const txt=s.post?`${esc(s.post.titulo)} <em class="post-tag">postado${s.post.hora?" "+esc(s.post.hora):""}</em>${linksHTML(s.post)}`:v?`${esc(v.title)} <em class="ag-tag">${passou?"não saiu":"agendado"}</em>`:s.its.length?(passou?"Agendado, não saiu":"Agendado"):fv?`${esc(fv.title||s.fila.title||s.fila.episode)} <em class="fila-tag">${s.fila.aguarda?"espera aprovação":"na fila"}</em>`:passou?"Vago, já passou":"Vago";
+      return `<li class="${s.post||s.its.length||s.fila?"cheio":"vago"}${s.post?" postado":""}${s.fila&&!s.post&&!s.its.length?" fila":""}${passou?" passou":""}${s===proxima?" agora":""}"><b>${esc(s.h)}</b><span class="pt"></span><span class="tx">${txt}${s===proxima&&!s.post?` <em class="agora-tag">próximo</em>`:""}</span></li>`;}).join("");
         const sem=postadosNaSemana(k);
     const fila=videos.filter(v=>v.channel===k&&v.status==="aprovado").length;
     const pct=meta?Math.min(1,feitos/meta):0;
@@ -591,18 +660,18 @@ function renderCalMini(){
     const it=((porDia[d]=porDia[d]||{})[k]=porDia[d][k]||{id:s.video_id,canal:s.channel,hora:fmtHora(s.scheduled_at),plats:[]});
     it.plats.push(PLAT[s.platform]||s.platform);
   });
-  /* "previsto": data que a esteira anotou no vídeo ("Agenda pretendida: 22/11/2026 19h"), ainda sem horário salvo no painel */
-  const prev=v=>{const m=String(v.stage_note||"").match(/agenda\s+pretendida:?\s*(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?(?:\s*(?:às\s*)?(\d{1,2})(?:[:h](\d{2})?)?)?/i);
-    return m?{dia:`${m[3]||hoje.slice(0,4)}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`,hora:m[4]?`${m[4].padStart(2,"0")}:${m[5]||"00"}`:""}:null;};
+  /* agenda real (hs3d_schedule) já entrou em porDia. Completa com a fila só de exibição, sem duplicar quem já tem agenda. */
   const temAgenda=new Set(futuros.map(s=>s.video_id));
-  videos.filter(v=>(v.status==="aprovado"||v.status==="aguardando")&&!temAgenda.has(v.id)).forEach(v=>{
-    const q=prev(v); if(!q||q.dia<hoje) return;
-    ((porDia[q.dia]=porDia[q.dia]||{})[v.id+"|p"]={id:v.id,canal:v.channel,hora:q.hora,plats:[],prev:true,aguarda:v.status==="aguardando"});
+  slotsDisplay().forEach(s=>{
+    if(!s.id||temAgenda.has(s.id)||!s.dia||s.dia<hoje) return;
+    const k=s.id+"|"+s.dia;
+    if((porDia[s.dia]=porDia[s.dia]||{})[k]) return;
+    porDia[s.dia][k]={id:s.id,canal:s.canal,hora:s.hora||"",plats:[],prev:true,aguarda:!!s.aguarda,fila:!s.aguarda};
   });
   const postHoje=[...Object.keys(CANAL)].flatMap(k=>postadosDoDia(k,hoje).map(p=>({...p,canal:k})));
   const comData=new Set(Object.values(porDia).flatMap(o=>Object.values(o).map(it=>it.id)));
   const prontos=videos.filter(v=>v.status==="aprovado"&&!comData.has(v.id));
-  const pAprovar=videos.filter(v=>v.status==="aguardando"&&(v.preview_path||v.produced_at)).length;
+  const pAprovar=videos.filter(v=>v.status==="aguardando"&&(v.preview_path||v.produced_at)&&!comData.has(v.id)).length;
   const ultimo=Object.keys(porDia).sort().pop()||hoje;
   const dias=[], base=new Date(hoje+"T12:00:00"+OFF);
   for(let i=0;i<21;i++){ const d=new Date(base.getTime()+i*864e5).toLocaleDateString("en-CA",{timeZone:TZ}); if(i>=7&&d>ultimo) break; dias.push(d); }
@@ -613,12 +682,12 @@ function renderCalMini(){
     const ph=d===hoje?postHoje:[];
     return `<li class="${d===hoje?"hj":""}${its.length||ph.length?"":" vazio"}"><span class="cal-d"><b>${dd}</b><small>${esc(sem)}</small></span><span class="cal-its">${
       ph.map(p=>(p.hora?`<span class="cal-h">${esc(p.hora)}</span>`:"")+chip({title:p.titulo},p.canal,"postado hoje","po")).join("")}${its.length?its.map(it=>
-      (it.hora?`<span class="cal-h">${esc(it.hora)}</span>`:"")+chip(videos.find(v=>v.id===it.id)||{title:it.id},it.canal,it.prev?(it.aguarda?"data prevista pela esteira · ainda espera tua aprovação":"data prevista pela esteira · sem horário salvo no painel"):it.plats.join(" · "),it.prev?"pv":"ag")).join(""):ph.length?"":"<em>—</em>"}</span></li>`;
+      (it.hora?`<span class="cal-h">${esc(it.hora)}</span>`:"")+chip(videos.find(v=>v.id===it.id)||{title:it.id},it.canal,it.prev?(it.aguarda?"previsto na fila · espera tua aprovação":"na fila · espera pode postar"):it.plats.join(" · "),it.prev?(it.aguarda?"pv":"fl"):"ag")).join(""):ph.length?"":"<em>—</em>"}</span></li>`;
   };
   box.innerHTML=`<ol class="cal-lista">
-    <li class="cal-prontos"><span class="cal-d"><b>Prontos</b><small>sem data</small></span><span class="cal-its">${prontos.length?prontos.map(v=>chip(v,v.channel,"pronto, aprovado","pr")).join(""):"<em>nenhum</em>"}${pAprovar?`<button class="link cal-aprovar" type="button" data-ir="fila">+${pAprovar} esperando tua aprovação</button>`:""}</span></li>
+    ${prontos.length||pAprovar?`<li class="cal-prontos"><span class="cal-d"><b>Prontos</b><small>sem data</small></span><span class="cal-its">${prontos.length?prontos.map(v=>chip(v,v.channel,"pronto, aprovado","pr")).join(""):"<em>nenhum</em>"}${pAprovar?`<button class="link cal-aprovar" type="button" data-ir="fila">+${pAprovar} esperando tua aprovação</button>`:""}</span></li>`:""}
     ${dias.map(linhaDia).join("")}</ol>
-    <p class="cal-leg"><span class="cal-chip pr"><i></i>pronto</span><span class="cal-chip po"><i></i>postado</span><span class="cal-chip ag"><i></i>agendado</span><span class="cal-chip pv"><i></i>previsto</span><span class="cal-chip curioso"><i></i>O Curioso</span><span class="cal-chip zeca"><i></i>Missão Zeca</span></p>`;
+    <p class="cal-leg"><span class="cal-chip pr"><i></i>pronto sem data</span><span class="cal-chip po"><i></i>postado</span><span class="cal-chip fl"><i></i>na fila</span><span class="cal-chip ag"><i></i>agendado</span><span class="cal-chip pv"><i></i>previsto</span><span class="cal-chip curioso"><i></i>O Curioso</span><span class="cal-chip zeca"><i></i>Missão Zeca</span></p>`;
 }
 /* segunda a domingo da semana atual, em datas de Brasília */
 function diasDaSemanaSP(){
@@ -1079,9 +1148,11 @@ function filaPerfilHTML(nomeC){
     .sort((a,b)=>ORDEM_FILA.indexOf(etapa(a))-ORDEM_FILA.indexOf(etapa(b))||quando(b)-quando(a));
   const posts=videos.filter(v=>v.channel===canal&&etapa(v)==="postado").sort((a,b)=>quando(b)-quando(a)).slice(0,3);
   const card=v=>{const e=etapa(v), ag=agendaDe(v.id).filter(s=>new Date(s.scheduled_at)>=new Date()).sort((a,b)=>new Date(a.scheduled_at)-new Date(b.scheduled_at))[0];
+    const fl=!ag&&slotsDisplay().find(s=>s.id===v.id);
+    const flTxt=fl?`${(fl.hora||"")} ${fl.dia?fl.dia.slice(8)+"/"+fl.dia.slice(5,7):""} · ${fl.aguarda?"previsto":"na fila"}`.trim():"";
     return `<li><button type="button" class="fp-item" data-fila="${esc(v.id)}">
       <span class="t">${esc(v.title||"Sem título ainda")}</span>
-      <span class="m">${v.episode?`<span>${esc(v.episode)}</span>`:""}<span class="et ${e}">${esc(ETIQ[e]||e)}</span>${e!=="postado"?`<span class="${v.roteiro_md?"ok":""}">${v.roteiro_md?"roteiro ✓":"sem roteiro"}</span><span class="${v.preview_path?"ok":""}">${v.preview_path?"vídeo ✓":"sem vídeo"}</span>`:""}${ag?`<span class="ag">${esc(PLAT[ag.platform]||ag.platform)} · ${esc(fmtData(ag.scheduled_at))}</span>`:""}</span></button></li>`;};
+      <span class="m">${v.episode?`<span>${esc(v.episode)}</span>`:""}<span class="et ${e}">${esc(ETIQ[e]||e)}</span>${e!=="postado"?`<span class="${v.roteiro_md?"ok":""}">${v.roteiro_md?"roteiro ✓":"sem roteiro"}</span><span class="${v.preview_path?"ok":""}">${v.preview_path?"vídeo ✓":"sem vídeo"}</span>`:""}${ag?`<span class="ag">${esc(PLAT[ag.platform]||ag.platform)} · ${esc(fmtData(ag.scheduled_at))}</span>`:fl?`<span class="ag">${esc(flTxt)}</span>`:""}</span></button></li>`;};
   return `<div class="fila-perfil"><h4>Fila de ${esc(nomeC)}</h4>
     ${its.length?`<ul class="fp-lista">${its.map(card).join("")}</ul>`:`<p class="nota">Nada na fila deste canal no painel agora.</p>`}
     ${posts.length?`<h5>Últimos postados</h5><ul class="fp-lista fp-post">${posts.map(card).join("")}</ul>`:""}</div>`;

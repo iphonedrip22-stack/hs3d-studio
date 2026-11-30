@@ -1,0 +1,29 @@
+{
+  "uso": "Somente exibição no painel Estúdio HS3D (card Fila e aba Hoje). Nenhum job de postagem lê este arquivo: não é hs3d_schedule, não é kit/postagem/FILA.md, não é ~/OCabecao/planoB/FILA.md, não é LIBERACAO.json, e escolher.py/postar.py/plano B não consultam este JSON. Não dispara publicação.",
+  "timezone": "America/Sao_Paulo",
+  "updated_at": "2026-11-30T11:15:00-03:00",
+  "slots": [
+    {"episode": "ep28", "video_id": "curioso/ep28_silencio_total", "channel": "curioso", "date": "2026-11-30", "time": "12:00", "status": "aprovado", "title": "E se você passasse um dia inteiro no silêncio total?"},
+    {"episode": "ep29", "video_id": "curioso/ep29_raio_aviao", "channel": "curioso", "date": "2026-11-30", "time": "15:00", "status": "aprovado", "title": "E se um raio atingisse o avião em pleno voo?"},
+    {"episode": "ep32", "video_id": "curioso/ep32_degrau_por_dentro", "channel": "curioso", "date": "2026-11-30", "time": "19:00", "status": "aprovado", "title": "E se você fosse um degrau?"},
+    {"episode": "z01", "video_id": "zeca/z01_prova", "channel": "zeca", "date": "2026-11-30", "time": "21:00", "status": "aprovado", "title": "Missão Zeca · A sirene e a prova"},
+    {"episode": "ep33", "video_id": "curioso/ep33_predio_que_balanca", "channel": "curioso", "date": "2026-12-01", "time": "12:00", "status": "aprovado", "title": "Por que o prédio mais alto não cai?"},
+    {"episode": "ep34", "video_id": "curioso/ep34_casa_sem_telhado", "channel": "curioso", "date": "2026-12-01", "time": "15:00", "status": "aprovado", "title": "Por que o telhado é desse jeito?"},
+    {"episode": "ep31", "video_id": "curioso/ep31_degraus_que_somem", "channel": "curioso", "date": "2026-12-01", "time": "19:00", "status": "aprovado", "title": "Pra onde vão os degraus que somem?"},
+    {"episode": "ep35", "video_id": "curioso/ep35_do_poste_ao_chuveiro", "channel": "curioso", "date": "2026-12-02", "time": "12:00", "status": "aprovado", "title": "Do chuveiro até o poste"},
+    {"episode": "ep36", "video_id": "curioso/ep36_trena_folgada", "channel": "curioso", "date": "2026-12-02", "time": "15:00", "status": "aprovado", "title": "Por que o gancho da trena é solto?"},
+    {"episode": "ep37", "video_id": "curioso/ep37_piscina_que_boia", "channel": "curioso", "date": "2026-12-02", "time": "19:00", "status": "aprovado", "title": "Por que uma piscina vazia pode boiar"},
+    {"episode": "ep38", "video_id": "curioso/ep38_raio_sobe_do_chao", "channel": "curioso", "date": "2026-12-03", "time": "12:00", "status": "aprovado", "title": "Um raio em câmera lenta"},
+    {"episode": "ep39", "video_id": "curioso/ep39_pombo_estabilizador", "channel": "curioso", "date": "2026-12-03", "time": "15:00", "status": "aprovado", "title": "Por que o pombo balança a cabeça"},
+    {"episode": "ep40", "video_id": "curioso/ep40_ultimo_sentido", "channel": "curioso", "date": "2026-12-03", "time": "19:00", "status": "aprovado", "title": "O último sentido a se apagar"},
+    {"episode": "ep30", "video_id": "curioso/ep30_metro_preso", "channel": "curioso", "date": "2026-12-04", "time": "12:00", "status": "aprovado", "title": "E se você ficasse preso no metrô, parado no túnel?"},
+    {"episode": "ep42", "video_id": "curioso/ep42_buraco_janela_aviao", "channel": "curioso", "date": "2026-12-04", "time": "15:00", "status": "aguardando", "title": "O buraco na janela do avião"},
+    {"episode": "ep43", "video_id": "curioso/ep43_tampa_redonda_bueiro", "channel": "curioso", "date": "2026-12-04", "time": "19:00", "status": "aguardando", "title": "A tampa que não cai no buraco"},
+    {"episode": "ep44", "video_id": "curioso/ep44_cinto_que_trava", "channel": "curioso", "date": "2026-12-05", "time": "12:00", "status": "aguardando", "title": "O cinto que trava sozinho"},
+    {"episode": "ep45", "video_id": "curioso/ep45_geladeira_esquenta_atras", "channel": "curioso", "date": "2026-12-05", "time": "15:00", "status": "aguardando", "title": "A geladeira que esquenta atrás"},
+    {"episode": "ep46", "video_id": "curioso/ep46_fechadura_escolhe_chave", "channel": "curioso", "date": "2026-12-05", "time": "19:00", "status": "aguardando", "title": "A fechadura que escolhe a chave"},
+    {"episode": "ep47", "video_id": "curioso/ep47_tela_microondas", "channel": "curioso", "date": "2026-12-06", "time": "12:00", "status": "aguardando", "title": "A tela que segura o micro-ondas"},
+    {"episode": "ep48", "video_id": "curioso/ep48_sifao_da_pia", "channel": "curioso", "date": "2026-12-06", "time": "15:00", "status": "aguardando", "title": "O cano que segura o cheiro"},
+    {"episode": "ep49", "video_id": "curioso/ep49_caixa_dagua_no_alto", "channel": "curioso", "date": "2026-12-06", "time": "19:00", "status": "aguardando", "title": "A caixa-d'água que fica no alto"}
+  ]
+}

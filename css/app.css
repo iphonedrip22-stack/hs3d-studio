@@ -838,7 +838,7 @@ a.h{text-decoration:none;border-bottom:1px dotted var(--borda-forte);justify-sel
 .hm-slots .cheio:not(.postado) .pt{background:transparent;border:2px solid var(--ok);box-shadow:none}
 .p-cal .painel-topo{margin-bottom:6px}
 .cal-mini{font-size:12px;line-height:1.25}
-.cal-lista{display:grid;gap:3px;max-height:220px;overflow:auto;overscroll-behavior:contain;margin:0;padding:0;list-style:none}
+.cal-lista{display:grid;gap:3px;max-height:440px;overflow:auto;overscroll-behavior:contain;margin:0;padding:0;list-style:none}
 .cal-lista li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:8px;align-items:start;padding:3px 6px;border-radius:8px}
 .cal-lista li.hj{background:rgba(255,255,255,.05)}
 .cal-lista li.vazio{opacity:.55}
@@ -881,3 +881,9 @@ a.h{text-decoration:none;border-bottom:1px dotted var(--borda-forte);justify-sel
 .post-links{display:inline-flex;gap:4px;margin-left:4px;flex-wrap:wrap}
 .post-link{font-size:11px;padding:1px 6px;border-radius:999px;background:rgba(255,255,255,.08);color:var(--ok);text-decoration:none;white-space:nowrap}
 .post-link:hover{text-decoration:underline}
+
+/* fila só de exibição (não é agendamento que dispara postagem) */
+.cal-chip.fl{background:rgba(255,255,255,.06);border-style:solid}
+.hm-slots .fila-tag{font-style:normal;font-size:11px;padding:1px 6px;border-radius:999px;margin-left:4px;white-space:nowrap;background:rgba(255,255,255,.08);color:var(--luz)}
+.hm-slots li.fila .pt,.slot2.fila .pt{background:transparent;border:2px solid var(--fosco);box-shadow:none}
+.slot2.fila .tx small{color:var(--fosco)}
