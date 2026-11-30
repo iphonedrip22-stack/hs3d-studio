@@ -422,6 +422,15 @@ function quandoPostou(v){
   const ano=m[3]||hojeSP().slice(0,4), dia=`${ano}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`;
   return {dia,hora:m[4]?`${m[4].padStart(2,"0")}:${m[5]}`:""};
 }
+/* links https do stage_note, com a plataforma quando o endereço permite */
+const PLAT_LINK=[["tiktok","TikTok",/tiktok\.com/i],["youtube","YouTube",/youtube\.com|youtu\.be/i],["instagram","Instagram",/instagram\.com/i]];
+function linksDoPost(nota){
+  const vistos=new Set();
+  return (String(nota||"").match(/https?:\/\/[^\s<>"')\]]+/g)||[]).map(u=>httpsUrl(u.replace(/[.,;:!?]+$/,""))).filter(u=>u&&!vistos.has(u)&&vistos.add(u))
+    .map(u=>{const p=PLAT_LINK.find(x=>x[2].test(u));return {plat:p?p[0]:"link",nome:p?p[1]:"Link",url:u};})
+    .sort((a,b)=>PLAT_LINK.findIndex(x=>x[0]===a.plat)-PLAT_LINK.findIndex(x=>x[0]===b.plat));
+}
+const linksHTML=p=>(p&&p.links&&p.links.length)?` <span class="post-links">${p.links.map(l=>`<a class="post-link" href="${esc(httpsUrl(l.url))}" target="_blank" rel="noopener noreferrer">${esc(l.nome)}</a>`).join("")}</span>`:"";
 function postadosIndex(){
   if(postadosCache) return postadosCache;
   const dias={}; // canal -> dia -> {painel:[...], plats:{plat:[...]}}
@@ -431,7 +440,7 @@ function postadosIndex(){
     (String(v.stage_note||"").match(/https?:\/\/\S+/g)||[]).forEach(u=>refsPainel.add(v.channel+"|"+refPost(u)));
     const q=quandoPostou(v);
     const ds=q?[q.dia]:[...new Set(agenda.filter(s=>s.video_id===v.id).map(s=>diaSP(s.scheduled_at)))];
-    ds.forEach(d=>no(v.channel,d).painel.push({titulo:v.title||v.id,aprox:false,id:v.id,hora:q?q.hora:""}));
+    ds.forEach(d=>no(v.channel,d).painel.push({titulo:v.title||v.id,aprox:false,id:v.id,hora:q?q.hora:"",links:linksDoPost(v.stage_note)}));
   });
   const base={}, porRef={};
   postsVid.forEach(x=>{
@@ -458,12 +467,15 @@ function postadosDoDia(canal,dia){
 const contarPostados=(canal,dia)=>postadosDoDia(canal,dia).length;
 const postadosNaSemana=canal=>[...diasDaSemanaSP()].reduce((s,d)=>s+contarPostados(canal,d),0);
 
+/* cadência padrão de exibição (fallback; a agenda e a meta salva continuam valendo) */
+const CADENCIA={curioso:{por_dia:3,horarios:["12:00","15:00","19:00"]},zeca:{por_dia:1,horarios:["21:00"]}};
 /* um registro por canal: horários da meta casados com a agenda de hoje (usado pela aba Hoje e pelo painel da home) */
 function dadosHoje(){
   const hoje=hojeSP();
   return [...canaisComMeta()].map(([k,c])=>{
-    const hs=[...new Set(c.metas.flatMap(m=>m.horarios||[]))].sort();
-    const meta=c.metas.reduce((s,m)=>s+(+m.por_dia||0),0);
+    const cad=CADENCIA[k]||{por_dia:0,horarios:[]};
+    const hs=[...new Set([...c.metas.flatMap(m=>m.horarios||[]),...cad.horarios])].sort();
+    const meta=Math.max(c.metas.reduce((s,m)=>s+(+m.por_dia||0),0),cad.por_dia);
     const ag=agenda.filter(s=>s.channel===k&&diaSP(s.scheduled_at)===hoje);
     const porHora={}; ag.forEach(s=>{const h=fmtHora(s.scheduled_at);(porHora[h]=porHora[h]||[]).push(s);});
     const usados=new Set();
@@ -484,7 +496,7 @@ function dadosHoje(){
       const s=(p.hora&&livres.filter(x=>minutos(x.h)<=minutos(p.hora)+60).pop())||livres[0];
       if(s) s.post=p; else slots.push({h:p.hora||"—",its:[],meta:false,post:p,semHora:true});
     });
-    return {k,nome:c.nome,ehCanalVideo:k in CANAL,slots,meta,feitos:posts.length,
+    return {k,nome:c.nome,hs,ehCanalVideo:k in CANAL,slots,meta,feitos:posts.length,
       produzidos:videos.filter(v=>v.channel===k&&diaSP(v.produced_at)===hoje).length};
   });
 }
@@ -507,7 +519,7 @@ function renderHoje(){
       const pl=s.its.map(x=>PLAT[x.platform]||x.platform).join(" · ");
       if(s.post) return `<li class="slot2 cheio postado ${passou?"passou":""}">
         <b class="hh">${esc(s.h)}</b><span class="pt"></span>
-        <span class="tx"><strong>${esc(s.post.titulo)}</strong><small>postado hoje${s.post.hora?" às "+esc(s.post.hora):""}${s.semHora?" · além dos horários da meta":""}${s.post.aprox?" · visto pela coleta":""}</small></span></li>`;
+        <span class="tx"><strong>${esc(s.post.titulo)}</strong><small>postado hoje${s.post.hora?" às "+esc(s.post.hora):""}${s.semHora?" · além dos horários da meta":""}${s.post.aprox?" · visto pela coleta":""}${linksHTML(s.post)}</small></span></li>`;
       return `<li class="slot2 ${s.its.length?"cheio":"vago"} ${passou?"passou":""}">
         <b class="hh">${esc(s.h)}</b><span class="pt"></span>
         <span class="tx">${v?`<strong>${esc(v.title)}</strong><small>${passou?"agendado, ainda não apareceu como postado":"agendado"} · ${esc(pl)}${s.meta?"":" · fora dos horários da meta"}</small>`
@@ -536,15 +548,14 @@ function renderHojeMini(){
     return;
   }
   const ANEL=113.1;
-  box.innerHTML=dadosHoje().map(({k,nome,slots,meta,feitos})=>{
+  box.innerHTML=dadosHoje().map(({k,nome,hs,slots,meta,feitos})=>{
     const proxima=slots.find(s=>!s.semHora&&minutos(s.h)>=agoraMin);
     const linhas=slots.map(s=>{
       const passou=minutos(s.h)<agoraMin;
       const v=s.its.length?videos.find(x=>x.id===s.its[0].video_id):null;
-      const txt=s.post?`${esc(s.post.titulo)} <em class="post-tag">postado${s.post.hora?" "+esc(s.post.hora):""}</em>`:v?`${esc(v.title)} <em class="ag-tag">${passou?"não saiu":"agendado"}</em>`:s.its.length?(passou?"Agendado, não saiu":"Agendado"):passou?"Vago, já passou":"Vago";
+      const txt=s.post?`${esc(s.post.titulo)} <em class="post-tag">postado${s.post.hora?" "+esc(s.post.hora):""}</em>${linksHTML(s.post)}`:v?`${esc(v.title)} <em class="ag-tag">${passou?"não saiu":"agendado"}</em>`:s.its.length?(passou?"Agendado, não saiu":"Agendado"):passou?"Vago, já passou":"Vago";
       return `<li class="${s.post||s.its.length?"cheio":"vago"}${s.post?" postado":""}${passou?" passou":""}${s===proxima?" agora":""}"><b>${esc(s.h)}</b><span class="pt"></span><span class="tx">${txt}${s===proxima&&!s.post?` <em class="agora-tag">próximo</em>`:""}</span></li>`;}).join("");
-    const ms=metasDoCanal(k), hs=[...new Set(ms.flatMap(m=>m.horarios||[]))].sort();
-    const sem=postadosNaSemana(k);
+        const sem=postadosNaSemana(k);
     const fila=videos.filter(v=>v.channel===k&&v.status==="aprovado").length;
     const pct=meta?Math.min(1,feitos/meta):0;
     return `<div class="hm-canal ${esc(k)}">
