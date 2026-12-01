@@ -8,7 +8,7 @@ const httpsUrl=u=>{try{const x=new URL(String(u||""));return x.protocol==="https
 if(window.top!==window.self){try{window.top.location=window.self.location.href;}catch(e){document.documentElement.innerHTML="";throw new Error("frame");}}
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ST={aguardando:"Aguardando aprovação",aprovado:"Aprovado",reprovado:"Reprovado",postado:"Postado"};
-const CANAL={curioso:"O Curioso",zeca:"Missão Zeca"};
+const CANAL={curioso:"O Curioso",zeca:"Missão Zeca",iasm:"IA Sem Manual"};
 const PLAT={instagram:"Instagram",tiktok:"TikTok",youtube:"YouTube"};
 const ETAPAS=[["roteiro","Roteiro"],["edicao","Edição"],["avaliador","Avaliador"],["aguardando","Você"],["aprovado","Aprovado"],["agendado","Agenda"],["postado","Postado"]];
 const ETIQ={roteiro:"Roteiro",edicao:"Edição",avaliador:"No Avaliador",aguardando:"Aguardando você",aprovado:"Aprovado",agendado:"Agendado",postado:"Postado"};
@@ -32,7 +32,7 @@ if(!window.supabase||!cfg.supabaseUrl){bootErr("Não carreguei a biblioteca do S
 const sb=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey,{
   auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,storageKey:"hs3d-studio-auth"}});
 
-let postsVid=[],videos=[],decisoes=[],agenda=[],metas=[],metasKv=null,formatos=[],v6=null,canal="curioso",selId={curioso:null,zeca:null};
+let postsVid=[],videos=[],decisoes=[],agenda=[],metas=[],metasKv=null,formatos=[],v6=null,canal="curioso",selId={curioso:null,zeca:null,iasm:null};
 let filaDisplay={slots:[]}; /* só exibição; nenhum job de postagem lê isto */
 let semTabelas=false, v2=null, carregouUmaVez=false, telaAtual="fila";
 let comentRot=[], v8=false; /* v8: migration_v8_roteiro.sql (roteiro_md + hs3d_script_comments + decisões de roteiro) */
@@ -217,7 +217,7 @@ let ultimoVideo=null, ultimoAgenda=null;
 const aguardandoN=k=>videos.filter(v=>v.channel===k&&v.status==="aguardando"&&v.preview_path&&etapa(v)==="aguardando").length;
 function bolinha(el,n,rot){ el.hidden=!n; el.textContent=n||""; el.setAttribute("aria-label",n+" "+rot); }
 async function renderFila(){
-  for(const k of ["curioso","zeca"]){
+  for(const k of Object.keys(CANAL)){
     const n=aguardandoN(k);
     $("#n-"+k).textContent=n?", "+n+" aguardando você":(videos.some(v=>v.channel===k)?", nada aguardando":", sem vídeos ainda");
   }
@@ -400,7 +400,7 @@ $("#enviarComent").addEventListener("click",e=>{ if(modoComent) decidir(modoCome
 function canaisComMeta(){
   const m=new Map();
   metas.filter(x=>x.ativo!==false).forEach(x=>{ if(!m.has(x.canal)) m.set(x.canal,{nome:x.canal_nome||CANAL[x.canal]||x.canal,metas:[]}); m.get(x.canal).metas.push(x); });
-  ["curioso","zeca"].forEach(k=>{ if(!m.has(k)) m.set(k,{nome:CANAL[k],metas:[]}); });
+  Object.keys(CANAL).forEach(k=>{ if(!m.has(k)) m.set(k,{nome:CANAL[k],metas:[]}); });
   return m;
 }
 function minutos(h){if(!/^\d/.test(h||"")) return 1439;const [a,b]=h.split(":").map(Number);return a*60+(b||0);}
@@ -729,7 +729,7 @@ function desenharMetas(foco){
         <label class="chave"><input type="checkbox" data-f="ativo" ${m.ativo!==false?"checked":""}><span></span><em>${m.ativo!==false?"Ativa":"Pausada"}</em></label>
       </div>
       <div class="campo"><span>Canal</span>
-        <select data-f="canal"><option value="curioso" ${m.canal==="curioso"?"selected":""}>O Curioso</option><option value="zeca" ${m.canal==="zeca"?"selected":""}>Missão Zeca</option><option value="_outro" ${outro?"selected":""}>Outro canal / série</option></select>
+        <select data-f="canal">${Object.entries(CANAL).map(([k,n])=>`<option value="${k}" ${!outro&&m.canal===k?"selected":""}>${esc(n)}</option>`).join("")}<option value="_outro" ${outro?"selected":""}>Outro canal / série</option></select>
         <input class="extra" data-f="canal_nome" value="${esc(outro?m.canal_nome:"")}" placeholder="Nome do canal novo" ${outro?"":"hidden"}></div>
       <div class="mc-linha">
         <div class="campo"><span>Vídeos por dia</span>
