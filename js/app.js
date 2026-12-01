@@ -377,6 +377,7 @@ function abrirComent(m){
   setTimeout(()=>$("#coment").focus({preventScroll:true}),reduz.matches?0:200);
 }
 function fecharComent(instant){
+  pararDitado();
   modoComent=null; recolhe($("#ajusteBox"),false,instant);
   ["#pedirAjuste","#reprovar"].forEach(x=>{$(x).setAttribute("aria-expanded","false");$(x).classList.remove("ativo");});
 }
@@ -384,6 +385,7 @@ async function decidir(decisao,btn){
   const it=videos.find(v=>v.id===selId[canal]); if(!it) return;
   const c=$("#coment").value.trim();
   if(decisao!=="aprovado"&&!c){aviso(decisao==="ajuste"?"Escreva o que mudar na edição.":"Escreva o que precisa mudar antes de reprovar.",true);$("#coment").focus();$("#coment").classList.remove("treme");void $("#coment").offsetWidth;$("#coment").classList.add("treme");return;}
+  pararDitado();
   const bs=["#aprovar","#reprovar","#pedirAjuste","#enviarComent"].map(x=>$(x));
   bs.forEach(b=>b.disabled=true); btn.classList.add("carregando"); aviso("Registrando…");
   const {error}=await sb.from("hs3d_decisions").insert({video_id:it.id,channel:it.channel,decision:decisao,comment:decisao==="aprovado"?null:c});
@@ -410,6 +412,71 @@ $("#pedirAjuste").addEventListener("click",()=>abrirComent("ajuste"));
 $("#reprovar").addEventListener("click",()=>abrirComent("reprovado"));
 $("#cancelarComent").addEventListener("click",()=>{$("#coment").value="";aviso("");fecharComent();});
 $("#enviarComent").addEventListener("click",e=>{ if(modoComent) decidir(modoComent,e.currentTarget); });
+
+/* ditado por voz no #coment (Pedir ajuste / Reprovar). Não altera o envio. */
+const SpeechRec=window.SpeechRecognition||window.webkitSpeechRecognition;
+let recComent=null, ditando=false, ditadoBase="";
+function juntarTxt(a,b){
+  a=String(a||""); b=String(b||"").replace(/^\s+/,"");
+  if(!b) return a;
+  if(!a) return b;
+  return /[\s\n]$/.test(a)?a+b:a+" "+b;
+}
+function pintarDitado(on){
+  const btn=$("#ditadoComent"); if(!btn) return;
+  btn.classList.toggle("ouvindo",!!on);
+  btn.setAttribute("aria-pressed",on?"true":"false");
+  const t=$("#ditadoTxt"); if(t) t.textContent=on?"Ouvindo…":"Ditar";
+  btn.setAttribute("aria-label",on?"Parar ditado":"Ditar o comentário");
+}
+function pararDitado(){
+  ditando=false;
+  if(recComent){ try{recComent.stop();}catch(e){} }
+  pintarDitado(false);
+}
+function msgDitado(err){
+  if(err==="not-allowed"||err==="service-not-allowed") return "Sem permissão para o microfone. Libere no navegador e tente de novo.";
+  if(err==="no-speech") return "Não ouvi nada. Toque em Ditar e fale de novo.";
+  if(err==="audio-capture") return "Não achei um microfone neste aparelho.";
+  if(err==="network") return "A transcrição precisa de internet. Confira a conexão e tente de novo.";
+  if(err==="aborted") return "";
+  return err?"Não consegui transcrever ("+err+").":"Não consegui transcrever.";
+}
+function ligarDitado(){
+  if(!SpeechRec) return;
+  if(ditando){pararDitado();return;}
+  if(!recComent){
+    const rec=new SpeechRec();
+    rec.lang="pt-BR"; rec.interimResults=true; rec.continuous=true;
+    rec.onresult=e=>{
+      let fin="", inter="";
+      for(let i=0;i<e.results.length;i++){
+        const t=e.results[i][0].transcript;
+        if(e.results[i].isFinal) fin+=t; else inter+=t;
+      }
+      $("#coment").value=juntarTxt(juntarTxt(ditadoBase,fin),inter);
+    };
+    rec.onerror=e=>{
+      const msg=msgDitado(e.error);
+      if(msg) aviso(msg,true);
+      if(e.error!=="no-speech") ditando=false;
+    };
+    rec.onend=()=>{
+      if(ditando){ ditadoBase=$("#coment").value; try{rec.start();}catch(err){ditando=false;pintarDitado(false);} }
+      else pintarDitado(false);
+    };
+    recComent=rec;
+  }
+  ditadoBase=$("#coment").value;
+  ditando=true; pintarDitado(true);
+  try{recComent.start();}catch(err){ditando=false;pintarDitado(false);aviso("Não consegui ligar o microfone.",true);}
+}
+(function(){
+  const b=$("#ditadoComent"); if(!b) return;
+  if(!SpeechRec){ b.hidden=true; return; }
+  b.hidden=false;
+  b.addEventListener("click",ligarDitado);
+})();
 
 /* ---------- hoje ---------- */
 function canaisComMeta(){

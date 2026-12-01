@@ -377,6 +377,13 @@ li.sk{height:44px;border:0!important}
 .recolhe.aberto>.recolhe-in{opacity:1;transform:none;transition-delay:.06s}
 .recolhe.instant,.recolhe.instant>.recolhe-in{transition:none!important}
 .ajuste-acoes{display:flex;gap:10px;justify-content:flex-end;align-items:center;margin-top:12px}
+.campo>span.coment-rot-linha{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.coment-rot-linha #comentRot{margin-bottom:0;min-width:0}
+.mic-btn{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border-radius:var(--r-pill);border:1px solid var(--borda);background:var(--veludo);font-size:13px;color:var(--luz)}
+.mic-btn svg{flex:none}
+.mic-btn.ouvindo{border-color:var(--cortina);color:var(--erro);background:rgba(179,41,63,.16)}
+@keyframes mic-pulso{50%{opacity:.55}}
+.mic-btn.ouvindo svg{animation:mic-pulso .9s ease-in-out infinite}
 .nota.fechada{margin-top:16px;padding:10px 12px;border:1px dashed var(--borda);border-radius:4px}
 .hist .ajuste b{color:var(--tung)}.hist .reprovado b{color:var(--erro)}
 .decide .btn{padding:0 12px;white-space:nowrap}
@@ -531,7 +538,7 @@ body.arrastando::after{content:"Solte o link https para abrir em Novo";position:
   .btn:not(:disabled):hover{box-shadow:0 0 0 1px rgba(246,234,208,.5),0 6px 26px rgba(246,234,208,.16);transform:translateY(-1px)}
   .btn.meio:not(:disabled):hover{box-shadow:var(--brilho)}
   .btn.nao:not(:disabled):hover{box-shadow:0 0 0 1px rgba(179,41,63,.6),0 6px 26px rgba(179,41,63,.3)}
-  .mini-btn:not(:disabled):hover,.ver-tudo:hover,.chips button:hover,.sair:hover{border-color:var(--borda-forte);background:var(--sup-3)}
+  .mini-btn:not(:disabled):hover,.mic-btn:hover,.ver-tudo:hover,.chips button:hover,.sair:hover{border-color:var(--borda-forte);background:var(--sup-3)}
   .item:hover{background:rgba(46,26,33,.6)}
   .num-card:hover,.hm-canal:hover{border-color:var(--borda-forte);transform:translateY(-2px);box-shadow:var(--e-1)}
 }

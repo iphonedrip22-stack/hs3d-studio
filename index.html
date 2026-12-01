@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#170f12">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Estúdio HS3D">
-<link rel="stylesheet" href="css/app.css?v=19">
+<link rel="stylesheet" href="css/app.css?v=20">
 </head>
 <body>
 <noscript><p class="boot">Ative o JavaScript para entrar no Estúdio HS3D.</p></noscript>
@@ -98,7 +98,11 @@
           <button class="btn nao" id="reprovar" type="button" aria-expanded="false" aria-controls="ajusteBox">Reprovar</button>
         </div>
         <div class="recolhe" id="ajusteBox"><div class="recolhe-in">
-          <label class="campo"><span id="comentRot">O que mudar na edição?</span>
+          <label class="campo"><span class="coment-rot-linha"><span id="comentRot">O que mudar na edição?</span>
+            <button class="mic-btn" id="ditadoComent" type="button" hidden aria-pressed="false" aria-label="Ditar o comentário" title="Fale o ajuste; o texto entra no campo pra você revisar.">
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+              <span id="ditadoTxt">Ditar</span>
+            </button></span>
             <textarea id="coment" placeholder="Ex.: legenda maior no 0:10, trocar a música do final, cortar a pausa no começo"></textarea></label>
           <div class="ajuste-acoes">
             <button class="mini-btn" id="cancelarComent" type="button">Cancelar</button>
@@ -319,6 +323,6 @@
 
 <script src="js/supabase.umd.js"></script>
 <script src="js/config.js?v=9"></script>
-<script src="js/app.js?v=21"></script>
+<script src="js/app.js?v=22"></script>
 </body>
 </html>
