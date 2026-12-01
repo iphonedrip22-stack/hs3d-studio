@@ -982,6 +982,8 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 .p-num .painel-topo .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
 .p-num .painel-topo .chips::-webkit-scrollbar{display:none}
 .p-num .painel-topo .chips button{white-space:nowrap;flex:none;padding:0 var(--space-sm)}
+/* Hoje (tela cheia): nome do canal no 24 da escala para os dois placares caberem na mesma linha, como antes */
+.dc-topo h2{font-size:var(--t-xl)}
 /* stepper: rótulos não se encostam no celular */
 @media(max-width:420px){.stepper li:not(.trilho){font:var(--w-med) var(--t-xs)/1.15 var(--disp);letter-spacing:0;hyphens:manual}}
 /* alerta de saúde da esteira: ícone SVG (traço estilo Lucide) no lugar do sinal ⚠ */
