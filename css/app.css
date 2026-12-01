@@ -647,7 +647,7 @@ body.arrastando::after{content:"Solte o link https para abrir em Novo";position:
   .topo{padding-inline:var(--s-5)}
   .home{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;padding:var(--s-3) var(--s-5) var(--s-5)}
   .p-fila,.home-dir{min-height:calc(100vh - 92px)}
-  .home-dir{grid-template-rows:auto auto minmax(0,1fr);align-content:stretch}
+  .home-dir{grid-template-rows:auto auto auto;align-content:start}
   .painel{padding:var(--s-4) var(--s-5) var(--s-5)}
 }
 @media(min-width:1100px) and (min-height:720px){.home-dir{position:sticky;top:var(--s-4)}}
@@ -908,9 +908,46 @@ a.h{text-decoration:none;border-bottom:1px dotted var(--borda-forte);justify-sel
 .canal-card .cc-topo{display:flex;flex-direction:column;gap:2px}
 .canal-card .cc-topo small{color:var(--fosco);font-size:12px}
 
-/* Fila no topo da coluna da direita, com metade da altura; postado em verde e contagem sempre visível */
-.home-dir .p-cal{order:-1}
+/* Fila no final da coluna da direita, com o tamanho atual (lista no máximo 220px) e a linha de resumo */
 .cal-chip.po i{background:var(--ok);box-shadow:0 0 0 2px rgba(165,214,160,.3)}
 .cal-resumo{display:flex;flex-wrap:wrap;gap:6px 12px;margin:0 0 6px;font-size:12px;color:var(--fosco)}
 .cal-resumo b{color:var(--luz);font-variant-numeric:tabular-nums}
 .cal-resumo .ok b{color:var(--ok)}
+
+/* layout-0548: carrossel do Hoje, cards no tamanho do IA Sem Manual, bordinha verde/vermelha nos itens */
+.hoje-carrossel{position:relative}
+.hoje-mini{display:flex;gap:var(--s-3);overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;
+  padding:2px 22px 8px;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+.hoje-mini::-webkit-scrollbar{display:none}
+.hoje-mini .sk-bloco{flex:0 0 calc((100% - var(--s-3)) / 2);height:228px}
+.hoje-mini .hm-canal{flex:0 0 calc((100% - var(--s-3)) / 2);scroll-snap-align:start;display:flex;flex-direction:column;
+  height:228px;overflow:hidden;min-width:0}
+.hoje-mini .hm-slots{flex:1;min-height:0;overflow-y:auto;align-content:start;margin-top:8px;gap:7px;padding:3px 4px 8px 1px;
+  scrollbar-width:thin;scrollbar-color:#63394a transparent}
+.hoje-mini .metas-l{margin-top:auto;flex:none}
+.hoje-nav{position:absolute;top:50%;z-index:2;width:28px;height:28px;margin-top:-14px;border-radius:50%;
+  border:1px solid var(--borda-forte);background:rgba(23,15,18,.86);color:var(--luz);display:grid;place-items:center;
+  font-size:16px;line-height:1;padding:0;cursor:pointer}
+.hoje-nav.prev{left:0}
+.hoje-nav.next{right:0}
+.hoje-nav:disabled{opacity:.35;cursor:default}
+.hoje-nav[hidden]{display:none}
+@media(pointer:coarse){.hoje-nav{width:36px;height:36px;margin-top:-18px}}
+@media(max-width:640px){
+  .hoje-mini{padding:2px 20px 8px}
+  .hoje-mini .hm-canal,.hoje-mini .sk-bloco{flex:0 0 calc(100% - 36px)}
+}
+
+
+/* item da lista do Hoje: borda + preenchimento interno; vago fica sem cor */
+.hoje-mini .hm-slots li{border-radius:8px;padding:3px 7px 4px}
+.hoje-mini .hm-slots li.cheio:not(.postado){
+  background:rgba(255,151,166,.22);
+  box-shadow:0 0 0 1.5px rgba(255,151,166,.95),0 0 8px 1px rgba(255,151,166,.35);
+}
+.hoje-mini .hm-slots li.postado,
+.hoje-mini .hm-slots li.postado.passou{
+  background:rgba(165,214,160,.24);
+  box-shadow:0 0 0 1.5px rgba(165,214,160,.95),0 0 8px 1px rgba(165,214,160,.38);
+  padding:3px 7px 4px;
+}

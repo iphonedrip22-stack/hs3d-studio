@@ -720,6 +720,36 @@ function renderHojeMini(){
     </div>`;}).join("");
   if(!hojeMiniVisto){ hojeMiniVisto=true; stagger(box); }
   requestAnimationFrame(()=>requestAnimationFrame(()=>$$("#hojeMini .anel-m .v").forEach(c=>c.style.strokeDashoffset=c.dataset.o)));
+  bindHojeCarrossel();
+}
+function bindHojeCarrossel(){
+  const box=$("#hojeMini"), prev=$("#hojePrev"), next=$("#hojeNext");
+  if(!box||!prev||!next) return;
+  const cards=()=>$$("#hojeMini .hm-canal");
+  const atualiza=()=>{
+    const max=Math.max(0, box.scrollWidth-box.clientWidth-2);
+    const overflow=max>4 && cards().length>1;
+    prev.hidden=!overflow; next.hidden=!overflow;
+    prev.disabled=box.scrollLeft<=2;
+    next.disabled=box.scrollLeft>=max;
+  };
+  const ir=dir=>{
+    const cs=cards(); if(!cs.length) return;
+    const x=box.scrollLeft;
+    const alvo=dir>0?[...cs].find(c=>c.offsetLeft>x+8):[...cs].reverse().find(c=>c.offsetLeft<x-8);
+    const el=alvo||(dir>0?cs[cs.length-1]:cs[0]);
+    const reduzir=window.matchMedia("(prefers-reduced-motion:reduce)").matches;
+    el.scrollIntoView({behavior:reduzir?"auto":"smooth",inline:"start",block:"nearest"});
+  };
+  prev.onclick=()=>ir(-1);
+  next.onclick=()=>ir(1);
+  if(!box._hojeCarrossel){
+    box.addEventListener("scroll", atualiza, {passive:true});
+    box._hojeCarrossel=true;
+  }
+  if(box._hojeRO) box._hojeRO.disconnect();
+  if(window.ResizeObserver){ box._hojeRO=new ResizeObserver(atualiza); box._hojeRO.observe(box); }
+  requestAnimationFrame(atualiza);
 }
 /* Metas: atualiza só o "Hoje x/y postados" de cada cartão, sem redesenhar o formulário (não atrapalha quem edita) */
 function atualizarProgressoMetas(){

@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#170f12">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Estúdio HS3D">
-<link rel="stylesheet" href="css/app.css?v=21">
+<link rel="stylesheet" href="css/app.css?v=22">
 </head>
 <body>
 <noscript><p class="boot">Ative o JavaScript para entrar no Estúdio HS3D.</p></noscript>
@@ -143,18 +143,22 @@
         <header class="painel-topo"><h2 id="tHojeMini">Hoje</h2><span class="painel-sub"><span id="hojeMiniData"></span> · postados e metas</span>
           <button class="mini-btn editar-metas" type="button" data-ir="metas">Editar metas</button>
           <button class="ver-tudo" type="button" data-ir="hoje" aria-label="Ver tudo de Hoje">Ver tudo</button></header>
-        <div class="hoje-mini" id="hojeMini"><div class="sk sk-bloco"></div><div class="sk sk-bloco"></div></div>
-      </section>
-      <section class="painel p-cal" aria-labelledby="tCalMini">
-        <header class="painel-topo"><h2 id="tCalMini">Fila</h2><span class="painel-sub">ordem de postagem · 12h, 15h, 19h e 21h</span>
-          <button class="ver-tudo" type="button" data-ir="hoje" aria-label="Ver o dia de hoje">Hoje</button></header>
-        <div class="cal-mini" id="calMini"><div class="sk sk-bloco"></div></div>
+        <div class="hoje-carrossel">
+          <button type="button" class="hoje-nav prev" id="hojePrev" aria-label="Canais anteriores">‹</button>
+          <div class="hoje-mini" id="hojeMini"><div class="sk sk-bloco"></div><div class="sk sk-bloco"></div></div>
+          <button type="button" class="hoje-nav next" id="hojeNext" aria-label="Próximos canais">›</button>
+        </div>
       </section>
       <section class="painel p-num" aria-labelledby="tNumMini">
         <header class="painel-topo"><h2 id="tNumMini">Números</h2>
           <div class="chips" id="numMiniCanais" role="group" aria-label="Canal dos números"></div>
           <button class="ver-tudo" type="button" data-ir="numeros" aria-label="Ver tudo de Números">Ver tudo</button></header>
         <div class="num-grid num-mini" id="numMini"><div class="sk sk-bloco"></div><div class="sk sk-bloco"></div><div class="sk sk-bloco"></div></div>
+      </section>
+      <section class="painel p-cal" aria-labelledby="tCalMini">
+        <header class="painel-topo"><h2 id="tCalMini">Fila</h2><span class="painel-sub">ordem de postagem · 12h, 15h, 19h e 21h</span>
+          <button class="ver-tudo" type="button" data-ir="hoje" aria-label="Ver o dia de hoje">Hoje</button></header>
+        <div class="cal-mini" id="calMini"><div class="sk sk-bloco"></div></div>
       </section>
     </div>
    </div>
@@ -329,6 +333,6 @@
 
 <script src="js/supabase.umd.js"></script>
 <script src="js/config.js?v=9"></script>
-<script src="js/app.js?v=22"></script>
+<script src="js/app.js?v=23"></script>
 </body>
 </html>
