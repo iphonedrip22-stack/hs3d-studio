@@ -887,3 +887,10 @@ a.h{text-decoration:none;border-bottom:1px dotted var(--borda-forte);justify-sel
 .hm-slots .fila-tag{font-style:normal;font-size:11px;padding:1px 6px;border-radius:999px;margin-left:4px;white-space:nowrap;background:rgba(255,255,255,.08);color:var(--luz)}
 .hm-slots li.fila .pt,.slot2.fila .pt{background:transparent;border:2px solid var(--fosco);box-shadow:none}
 .slot2.fila .tx small{color:var(--fosco)}
+
+/* v9: tela Canais */
+.canais-lista{display:grid;gap:14px;margin:16px 0}
+.canal-card{border:1px solid var(--borda);border-radius:14px;padding:14px;display:grid;gap:10px}
+.canal-card.novo{border-style:dashed}
+.canal-card .cc-topo{display:flex;flex-direction:column;gap:2px}
+.canal-card .cc-topo small{color:var(--fosco);font-size:12px}

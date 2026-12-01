@@ -33,6 +33,7 @@ const sb=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey,{
   auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,storageKey:"hs3d-studio-auth"}});
 
 let postsVid=[],videos=[],decisoes=[],agenda=[],metas=[],metasKv=null,formatos=[],v6=null,canal="curioso",selId={curioso:null,zeca:null,iasm:null};
+let canais=[]; /* v9: hs3d_channels (canal novo = 1 linha, sem SQL) */
 let filaDisplay={slots:[]}; /* só exibição; nenhum job de postagem lê isto */
 let semTabelas=false, v2=null, carregouUmaVez=false, telaAtual="fila";
 let comentRot=[], v8=false; /* v8: migration_v8_roteiro.sql (roteiro_md + hs3d_script_comments + decisões de roteiro) */
@@ -76,7 +77,7 @@ function ir(t){
   marcaRail();
   if(t!=="fila"){const v=$("#video"); if(!v.paused) v.pause();}
   scrollTo({top:0,behavior:reduz.matches?"auto":"smooth"});
-  if(t==="metas") renderMetas(); if(t==="diario") carregarDiario(); if(t==="novo") carregarPedidos(); if(t==="hoje") renderHoje(); if(t==="numeros") carregarNumeros();
+  if(t==="metas") renderMetas(); if(t==="diario") carregarDiario(); if(t==="novo") carregarPedidos(); if(t==="hoje") renderHoje(); if(t==="numeros") carregarNumeros(); if(t==="canais") renderCanais();
   if(t==="fila"){ renderHojeMini(); renderNumerosMini(false); }
 }
 /* rail: ícone ativo; os dois atalhos de "Novo" acendem conforme o modo aberto */
@@ -145,7 +146,7 @@ async function carregarTudo(){
       $("#vazio").hidden=false;
       $("#vazio").textContent=semTabelas?"As tabelas do painel ainda não foram criadas no Supabase (falta colar o schema.sql no SQL Editor).":"Erro ao carregar a fila: "+r.error.message; }
     else { semTabelas=false; videos=r.data||[]; }
-    const [d,a,m,k,fm,sc,pv,fd]=await Promise.all([
+    const [d,a,m,k,fm,sc,pv,fd,chs]=await Promise.all([
       sb.from("hs3d_decisions").select("*").order("created_at",{ascending:false}).limit(1000),
       sb.from("hs3d_schedule").select("*").order("scheduled_at",{ascending:true}).limit(500),
       sb.from("hs3d_metas").select("*").order("ordem",{ascending:true}).order("created_at",{ascending:true}),
@@ -155,7 +156,10 @@ async function carregarTudo(){
       /* postados de verdade: vídeos que a coleta (agentes nos portais + números públicos) achou nas redes */
       sb.from("hs3d_stats").select("channel,platform,source,video_ref,video_title,video_date,captured_at").eq("scope","video").order("captured_at",{ascending:true}).limit(10000),
       /* fila só de exibição (data/fila_display.json). Nenhum job de postagem lê este arquivo. */
-      fetch("data/fila_display.json?v=1",{cache:"no-store"}).then(r=>r.ok?r.json():{slots:[]}).catch(()=>({slots:[]}))]);
+      fetch("data/fila_display.json?v=1",{cache:"no-store"}).then(r=>r.ok?r.json():{slots:[]}).catch(()=>({slots:[]})),
+      /* v9: lista de canais vem do banco; sem a tabela, fica a lista fixa (CANAL) */
+      sb.from("hs3d_channels").select("*").order("ordem",{ascending:true}).order("id",{ascending:true})]);
+    aplicarCanais(chs&&!chs.error?chs.data:null);
     decisoes=d.error?[]:(d.data||[]);
     mostrarAlerta();
     v2=!(faltaTabela(a.error)||faltaTabela(m.error));
@@ -219,6 +223,7 @@ function bolinha(el,n,rot){ el.hidden=!n; el.textContent=n||""; el.setAttribute(
 async function renderFila(){
   for(const k of Object.keys(CANAL)){
     const n=aguardandoN(k);
+    if(!$("#n-"+k)) continue;
     $("#n-"+k).textContent=n?", "+n+" aguardando você":(videos.some(v=>v.channel===k)?", nada aguardando":", sem vídeos ainda");
   }
   bolinha($("#bDesenho"),aguardandoN(canal),"aguardando você");
@@ -257,12 +262,14 @@ async function renderFila(){
   if(it.avaliador_md&&it.avaliador_md.trim()){rel.textContent=it.avaliador_md.trim();rel.className="rel";}
   else {rel.textContent="O Avaliador ainda não salvou o parecer deste vídeo em AVALIADOR.md.";rel.className="rel sem";}
   const fim=it.status==="postado"||!it.preview_path;
+  if($("#notaAprovar")) $("#notaAprovar").textContent=ehHermes(it.channel)?"Aprovar só libera o vídeo para a etapa de postagem no Maestri. Este painel não posta nada.":
+    "Aprovar + salvar um horário abaixo = liberado: o Mac posta sozinho nesse horário. Sem horário salvo, nada é postado.";
   $("#aprovar").disabled=$("#reprovar").disabled=$("#pedirAjuste").disabled=fim;
   $("#aprovar").disabled=fim||it.status==="aprovado";
   $("#aprovar").textContent=it.status==="aprovado"?"Aprovado ✓":"Aprovar";
   const hs=decisoes.filter(d=>d.video_id===it.id&&VIDEO_DEC.includes(d.decision));
   const auto=it.auto_aprovado?`<div class="aprovado auto"><b>Aprovado automaticamente</b>${it.auto_aprovado_at?" · "+esc(fmtData(it.auto_aprovado_at))+" (Brasília)":""}<br>Formato liberado e o Avaliador aprovou. Ainda dá pra pedir ajuste ou reprovar; reprovar tira a liberação do formato.</div>`:"";
-  $("#hist").innerHTML=auto+(hs.length?hs.map(d=>`<div class="${d.decision}"><b>${DEC[d.decision]||esc(d.decision)}</b> · ${esc(fmtData(d.created_at))} (Brasília)${d.decided_by?" · "+esc(d.decided_by):""}${d.comment?"<br>"+esc(d.comment):""}${d.synced_at?"<br>✓ entregue ao Hermes":"<br>… aguardando o Mac sincronizar"}</div>`).join(""):"");
+  $("#hist").innerHTML=auto+(hs.length?hs.map(d=>`<div class="${d.decision}"><b>${DEC[d.decision]||esc(d.decision)}</b> · ${esc(fmtData(d.created_at))} (Brasília)${d.decided_by?" · "+esc(d.decided_by):""}${d.comment?"<br>"+esc(d.comment):""}${d.synced_at?(ehHermes(it.channel)?"<br>✓ entregue ao Hermes":"<br>✓ recebido pelo Mac"):"<br>… aguardando o Mac sincronizar"}</div>`).join(""):"");
   renderAgenda(it);
   abrirAgenda(it.status==="aprovado"||it.status==="postado", ultimoVideo!==it.id);
   if(ultimoVideo!==it.id) fecharComent(true);
@@ -286,22 +293,26 @@ $("#video").addEventListener("pause",()=>$("#player").classList.remove("tocando"
 
 /* ---------- agenda (o painel só registra; quem posta é o Hermes com "pode postar") ---------- */
 function metasDoCanal(ch){ return metas.filter(m=>m.ativo!==false&&m.canal===ch); }
-function platsDoCanal(ch){ const s=new Set(); metasDoCanal(ch).forEach(m=>(m.plataformas||[]).forEach(p=>s.add(p))); return s.size?[...s]:Object.keys(PLAT); }
+function platsDoCanal(ch){ const s=new Set(); metasDoCanal(ch).forEach(m=>(m.plataformas||[]).forEach(p=>s.add(p)));
+  const perm=canalInfo(ch)?.plataformas||Object.keys(PLAT);   /* v9: só as plataformas liberadas do canal */
+  return (s.size?[...s]:Object.keys(PLAT)).filter(p=>perm.includes(p)); }
 function renderAgenda(it){
   const box=$("#agendaBox"), ag=agendaDe(it.id);
   const pode=v2&&it.status==="aprovado";
   const chave=it.id+"|"+JSON.stringify(ag.map(s=>[s.platform,s.scheduled_at,s.synced_at]))+"|"+v2+"|"+it.status;
   if(chave===ultimoAgenda) return; ultimoAgenda=chave;
   const plats=[...new Set([...platsDoCanal(it.channel),...ag.map(s=>s.platform)])];
+  const hermes=ehHermes(it.channel);
   $("#plats").innerHTML=plats.map(p=>{const s=ag.find(x=>x.platform===p);
     return `<label class="plat ${s?"marcada":""}"><span class="pn">${PLAT[p]||esc(p)}</span>
       <input type="datetime-local" data-plat="${p}" value="${esc(paraInput(s?.scheduled_at))}" ${pode?"":"disabled"} step="300">
-      <span class="ps">${s?(s.synced_at?"✓ no AGENDA.md":"… indo pro Mac"):"sem horário"}</span></label>`;}).join("");
+      <span class="ps">${s?(s.synced_at?(hermes?"✓ no AGENDA.md":"✓ na fila de postagem do Mac"):"… indo pro Mac"):"sem horário"}</span></label>`;}).join("");
   stagger($("#plats"));
   $("#sugerir").disabled=$("#salvarAgenda").disabled=!pode;
   $("#agendaDica").textContent=!v2?"Agenda liga depois do migration_v2.sql.":it.status==="postado"?"Já postado.":
     it.status!=="aprovado"?"Aprove o vídeo para definir o horário de postagem.":
-    "Horário de Brasília. O Hermes lê o AGENDA.md e só posta com o seu “pode postar”.";
+    (hermes?"Horário de Brasília. O Hermes lê o AGENDA.md e só posta com o seu “pode postar”.":
+     "Horário de Brasília. Vídeo aprovado + horário salvo = liberado: o Mac posta sozinho nesse horário em "+platsDoCanal(it.channel).map(p=>PLAT[p]).join(" e ")+". Para não postar, apague o horário ou peça ajuste.");
   $("#agendaMsg").textContent="";
 }
 function proximoHorario(ch, videoId){
@@ -358,7 +369,8 @@ function abrirComent(m){
   $("#coment").placeholder=aj?"Ex.: legenda maior no 0:10, trocar a música do final, cortar a pausa no começo":"O que está errado e precisa refazer?";
   $("#enviarComent").textContent=aj?"Enviar ajuste":"Enviar reprovação";
   $("#enviarComent").classList.toggle("nao",!aj);
-  $("#comentNota").textContent=aj?"Vai pro Hermes → Editor → Avaliador → volta pra sua fila.":"Volta pro Editor com o seu comentário.";
+  const hz=ehHermes(canal);
+  $("#comentNota").textContent=aj?(hz?"Vai pro Hermes → Editor → Avaliador → volta pra sua fila.":"Vai para o agente do canal no Mac (DECISOES_IASM.md); o vídeo volta pra sua fila corrigido."):"Volta pro Editor com o seu comentário.";
   $("#pedirAjuste").setAttribute("aria-expanded",aj); $("#reprovar").setAttribute("aria-expanded",!aj);
   $("#pedirAjuste").classList.toggle("ativo",aj); $("#reprovar").classList.toggle("ativo",!aj);
   recolhe($("#ajusteBox"),true);
@@ -386,6 +398,8 @@ async function decidir(decisao,btn){
   }
   $("#coment").value=""; pulso(btn); if(decisao!=="aprovado") fecharComent();
   await carregarTudo();
+  if(!ehHermes(it.channel)) aviso(decisao==="aprovado"?"Aprovado. Agora salve o horário abaixo: com horário salvo, o Mac posta sozinho nesse horário."
+    :decisao==="ajuste"?"Ajuste pedido. O agente do canal recebe no Mac e o vídeo volta pra sua fila.":"Reprovado com comentário. Nada será postado."); else
   aviso(decisao==="aprovado"?"Aprovado. Defina abaixo quando posta. O Hermes recebe no Mac em até 2 minutos."
     :decisao==="ajuste"?"Ajuste pedido. O Hermes manda pro Editor, depois o Avaliador confere e o vídeo volta pra sua fila."
     :"Reprovado com comentário. O Hermes devolve para ajuste.");
@@ -687,7 +701,7 @@ function renderCalMini(){
   box.innerHTML=`<ol class="cal-lista">
     ${prontos.length||pAprovar?`<li class="cal-prontos"><span class="cal-d"><b>Prontos</b><small>sem data</small></span><span class="cal-its">${prontos.length?prontos.map(v=>chip(v,v.channel,"pronto, aprovado","pr")).join(""):"<em>nenhum</em>"}${pAprovar?`<button class="link cal-aprovar" type="button" data-ir="fila">+${pAprovar} esperando tua aprovação</button>`:""}</span></li>`:""}
     ${dias.map(linhaDia).join("")}</ol>
-    <p class="cal-leg"><span class="cal-chip pr"><i></i>pronto sem data</span><span class="cal-chip po"><i></i>postado</span><span class="cal-chip fl"><i></i>na fila</span><span class="cal-chip ag"><i></i>agendado</span><span class="cal-chip pv"><i></i>previsto</span><span class="cal-chip curioso"><i></i>O Curioso</span><span class="cal-chip zeca"><i></i>Missão Zeca</span></p>`;
+    <p class="cal-leg"><span class="cal-chip pr"><i></i>pronto sem data</span><span class="cal-chip po"><i></i>postado</span><span class="cal-chip fl"><i></i>na fila</span><span class="cal-chip ag"><i></i>agendado</span><span class="cal-chip pv"><i></i>previsto</span>${Object.entries(CANAL).map(([k,n])=>`<span class="cal-chip ${esc(k)}"><i></i>${esc(n)}</span>`).join("")}</p>`;
 }
 /* segunda a domingo da semana atual, em datas de Brasília */
 function diasDaSemanaSP(){
@@ -1429,4 +1443,59 @@ $("#formatos")?.addEventListener("click",async e=>{
   toast(novo==="liberado"?`“${f.nome}” liberado. O Mac aplica em até 2 min.`:novo==="pausado"?"Liberação pausada: volta a passar por você.":"Formato voltou a passar tudo por você.");
   await carregarTudo(); renderFormatos();
 });
+/* ---------- v9: canais (hs3d_channels). Canal novo = 1 linha aqui, sem SQL. ---------- */
+const canalInfo=id=>canais.find(c=>c.id===id)||null;
+const ehHermes=id=>{const c=canalInfo(id); return !c||(c.orquestrador||"hermes")==="hermes";};
+let assinaturaCanais="";
+function aplicarCanais(rows){
+  if(!Array.isArray(rows)||!rows.length) return;          /* sem tabela/erro: mantém a lista fixa */
+  canais=rows;
+  rows.forEach(c=>{ CANAL[c.id]=c.nome||c.id; if(!(c.id in selId)) selId[c.id]=null; if(!(c.id in rtSel)) rtSel[c.id]=null; });
+  const ativos=rows.filter(c=>c.ativo!==false);
+  const sig=JSON.stringify(ativos.map(c=>[c.id,c.nome]));
+  if(sig===assinaturaCanais) return; assinaturaCanais=sig;
+  if(!ativos.some(c=>c.id===canal)) canal=ativos[0]?.id||canal;
+  const box=$(".est-canais");
+  if(box) box.innerHTML=ativos.map(c=>`<button type="button" data-canal="${esc(c.id)}" aria-pressed="${c.id===canal}">${esc(c.nome||c.id)}<small class="sr" id="n-${esc(c.id)}"></small></button>`).join("");
+  for(const nome of ["canalL","canalN"]){
+    const marcado=document.querySelector(`input[name=${nome}]:checked`)?.value;
+    const grupo=document.querySelector(`input[name=${nome}]`)?.closest(".seg"); if(!grupo) continue;
+    grupo.innerHTML=ativos.map(c=>`<label><input type="radio" name="${nome}" value="${esc(c.id)}" ${marcado===c.id?"checked":""}><span>${esc(c.nome||c.id)}</span></label>`).join("")+
+      `<label><input type="radio" name="${nome}" value="novo" ${marcado==="novo"||!ativos.some(c=>c.id===marcado)?"checked":""}><span>Canal novo</span></label>`;
+  }
+}
+function renderCanais(){
+  const box=$("#canaisLista"); if(!box) return;
+  if(!canais.length){ box.innerHTML=`<p class="aviso">A tabela de canais ainda não existe no banco (migration v9). Até lá, a lista fixa vale.</p>`; return; }
+  box.innerHTML=canais.map(c=>`<form class="canal-card" data-canal-id="${esc(c.id)}">
+    <div class="cc-topo"><b>${esc(c.nome||c.id)}</b><small>${esc(c.id)}${c.id_prefix?" · vídeos "+esc(c.id_prefix)+"…":""} · ${(c.orquestrador||"hermes")==="hermes"?"produção: Hermes (HS3D)":"produção: "+esc(c.orquestrador)}</small></div>
+    <label class="campo"><span>Nome</span><input name="nome" type="text" maxlength="80" value="${esc(c.nome||"")}" required></label>
+    <div class="campo"><span>Plataformas em que o painel deixa agendar</span><div class="pchips">${Object.entries(PLAT).map(([k,n])=>`<label><input type="checkbox" name="p_${k}" ${(c.plataformas||[]).includes(k)?"checked":""}><span>${n}</span></label>`).join("")}</div></div>
+    <label class="campo"><span>Pasta dos vídeos no Mac (o worker procura &lt;pasta&gt;/&lt;id&gt;/out/)</span><input name="pasta" type="text" maxlength="200" value="${esc(c.pasta_videos||"")}" placeholder="~/Iasm/studio"></label>
+    <label class="chave"><input type="checkbox" name="ativo" ${c.ativo!==false?"checked":""}><span></span><em>${c.ativo!==false?"Ativo":"Desativado"}</em></label>
+    <button class="btn" type="submit">Salvar</button><p class="aviso" role="status"></p></form>`).join("");
+}
+document.addEventListener("submit",async e=>{
+  const f=e.target.closest("form.canal-card, #fCanalNovo"); if(!f) return; e.preventDefault();
+  const msg=f.querySelector(".aviso"), btn=f.querySelector("button[type=submit]"); msg.className="aviso"; msg.textContent="";
+  const plats=Object.keys(PLAT).filter(k=>f.querySelector(`[name=p_${k}]`)?.checked);
+  if(!plats.length){ msg.className="aviso erro"; msg.textContent="Marque pelo menos uma plataforma."; return; }
+  const pasta=(f.querySelector("[name=pasta]")?.value||"").trim()||null;
+  if(pasta&&!/^~\/[A-Za-z0-9._ \/-]{1,200}$/.test(pasta)){ msg.className="aviso erro"; msg.textContent="A pasta precisa começar com ~/ (ex.: ~/Iasm/studio)."; return; }
+  btn.disabled=true; let r;
+  if(f.id==="fCanalNovo"){
+    const nome=f.querySelector("[name=nome]").value.trim(); const id=(f.querySelector("[name=id]").value.trim()||slug(nome)).toLowerCase().replace(/[^a-z0-9_-]/g,"").slice(0,40);
+    if(!/^[a-z0-9][a-z0-9_-]{0,39}$/.test(id)){ btn.disabled=false; msg.className="aviso erro"; msg.textContent="Id inválido: use letras minúsculas, números, - ou _."; return; }
+    r=await sb.from("hs3d_channels").insert({id,nome,plataformas:plats,id_prefix:id+"/",pasta_videos:pasta,ordem:100});
+  } else {
+    r=await sb.from("hs3d_channels").update({nome:f.querySelector("[name=nome]").value.trim(),plataformas:plats,pasta_videos:pasta,
+      ativo:f.querySelector("[name=ativo]").checked}).eq("id",f.dataset.canalId);
+  }
+  btn.disabled=false;
+  if(r.error){ msg.className="aviso erro"; msg.textContent="Não consegui salvar: "+r.error.message; return; }
+  pulso(btn); toast(f.id==="fCanalNovo"?"Canal criado. Já aparece na Fila, nas Metas e em Novo.":"Canal salvo.");
+  if(f.id==="fCanalNovo") f.reset();
+  assinaturaCanais=""; await carregarTudo(); renderCanais();
+});
+
 })();

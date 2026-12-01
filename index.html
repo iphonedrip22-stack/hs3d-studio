@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#170f12">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Estúdio HS3D">
-<link rel="stylesheet" href="css/app.css?v=17">
+<link rel="stylesheet" href="css/app.css?v=18">
 </head>
 <body>
 <noscript><p class="boot">Ative o JavaScript para entrar no Estúdio HS3D.</p></noscript>
@@ -43,6 +43,7 @@
   </nav>
   <div class="rail-menu" id="railMenu" role="menu" aria-label="Mais opções" hidden>
     <button type="button" role="menuitem" data-ir="diario"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h11a2 2 0 0 1 2 2v16H8a2 2 0 0 1-2-2zM6 3v16M10 8h5M10 12h5"/></svg>Diário da esteira (agentes)</button>
+    <button type="button" role="menuitem" data-ir="canais"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Canais (perfis)</button>
   </div>
   <header class="topo">
     <b class="marca">Estúdio HS 3D</b>
@@ -106,7 +107,7 @@
           <p class="nota" id="comentNota">Vai pro Hermes → Editor → Avaliador → volta pra sua fila.</p>
         </div></div>
         <p class="aviso" id="aviso" role="status"></p>
-        <p class="nota">Aprovar só libera o vídeo para a etapa de postagem no Maestri. Este painel não posta nada.</p>
+        <p class="nota" id="notaAprovar">Aprovar só libera o vídeo para a etapa de postagem no Maestri. Este painel não posta nada.</p>
         <div class="recolhe" id="agendaWrap"><div class="recolhe-in">
           <div class="agenda" id="agendaBox">
           <h2>Quando posta</h2>
@@ -285,6 +286,23 @@
     </div>
   </section>
 
+  <!-- CANAIS (v9: hs3d_channels) -->
+  <section class="tela" id="tela-canais">
+    <div class="pagina">
+      <h1>Canais</h1>
+      <p class="lead">Cada canal é uma linha aqui. Canal novo não precisa de SQL: crie abaixo (ou cadastre um perfil em Números) e ele já aparece na Fila, nas Metas e em Novo. Postar sozinho num canal novo ainda precisa, uma vez, do Chrome logado e da rotina de postagem dele.</p>
+      <div id="canaisLista" class="canais-lista"></div>
+      <form id="fCanalNovo" class="canal-card novo">
+        <div class="cc-topo"><b>Novo canal</b></div>
+        <label class="campo"><span>Nome</span><input name="nome" type="text" maxlength="80" required placeholder="Ex.: Santos Clipes"></label>
+        <label class="campo"><span>Id curto (opcional)</span><input name="id" type="text" maxlength="40" placeholder="ex.: santos"></label>
+        <div class="campo"><span>Plataformas</span><div class="pchips"><label><input type="checkbox" name="p_instagram"><span>Instagram</span></label><label><input type="checkbox" name="p_tiktok" checked><span>TikTok</span></label><label><input type="checkbox" name="p_youtube" checked><span>YouTube</span></label></div></div>
+        <label class="campo"><span>Pasta dos vídeos no Mac (opcional)</span><input name="pasta" type="text" maxlength="200" placeholder="~/Pasta/do/canal"></label>
+        <button class="btn" type="submit">Criar canal</button><p class="aviso" role="status"></p>
+      </form>
+    </div>
+  </section>
+
   <!-- DIÁRIO -->
   <section class="tela" id="tela-diario">
     <div class="pagina">
@@ -295,12 +313,12 @@
     </div>
   </section>
 
-  <footer class="rodape">Estúdio HS3D · cada canal no seu perfil, nunca misturados · este painel não publica nada nas redes.</footer>
+  <footer class="rodape">Estúdio HS3D · cada canal no seu perfil, nunca misturados · este painel não publica nada sozinho: só posta o que você aprovou e agendou.</footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="js/supabase.umd.js"></script>
 <script src="js/config.js?v=9"></script>
-<script src="js/app.js?v=18"></script>
+<script src="js/app.js?v=19"></script>
 </body>
 </html>
