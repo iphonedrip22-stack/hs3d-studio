@@ -699,7 +699,8 @@ function renderCalMini(){
       ph.map(p=>(p.hora?`<span class="cal-h">${esc(p.hora)}</span>`:"")+chip({title:p.titulo},p.canal,"postado hoje","po")).join("")}${its.length?its.map(it=>
       (it.hora?`<span class="cal-h">${esc(it.hora)}</span>`:"")+chip(videos.find(v=>v.id===it.id)||{title:it.id},it.canal,it.prev?(it.aguarda?"previsto na fila · espera tua aprovação":"na fila · espera pode postar"):it.plats.join(" · "),it.prev?(it.aguarda?"pv":"fl"):"ag")).join(""):ph.length?"":"<em>—</em>"}</span></li>`;
   };
-  box.innerHTML=`<ol class="cal-lista">
+  const nFila=Object.values(porDia).reduce((n,o)=>n+Object.values(o).filter(it=>it.prev&&!it.aguarda).length,0), nAgd=Object.values(porDia).reduce((n,o)=>n+Object.values(o).filter(it=>!it.prev).length,0);
+  box.innerHTML=`<p class="cal-resumo"><span class="ok"><b>${postHoje.length}</b> postado${postHoje.length===1?"":"s"} hoje</span><span><b>${nFila}</b> na fila</span><span><b>${nAgd}</b> agendado${nAgd===1?"":"s"}</span>${pAprovar?`<span><b>${pAprovar}</b> esperando tua aprovação</span>`:""}</p><ol class="cal-lista">
     ${prontos.length||pAprovar?`<li class="cal-prontos"><span class="cal-d"><b>Prontos</b><small>sem data</small></span><span class="cal-its">${prontos.length?prontos.map(v=>chip(v,v.channel,"pronto, aprovado","pr")).join(""):"<em>nenhum</em>"}${pAprovar?`<button class="link cal-aprovar" type="button" data-ir="fila">+${pAprovar} esperando tua aprovação</button>`:""}</span></li>`:""}
     ${dias.map(linhaDia).join("")}</ol>
     <p class="cal-leg"><span class="cal-chip pr"><i></i>pronto sem data</span><span class="cal-chip po"><i></i>postado</span><span class="cal-chip fl"><i></i>na fila</span><span class="cal-chip ag"><i></i>agendado</span><span class="cal-chip pv"><i></i>previsto</span>${Object.entries(CANAL).map(([k,n])=>`<span class="cal-chip ${esc(k)}"><i></i>${esc(n)}</span>`).join("")}</p>`;
