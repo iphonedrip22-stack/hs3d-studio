@@ -10,16 +10,17 @@
 <meta name="theme-color" content="#170f12">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Estúdio HS3D">
-<link rel="stylesheet" href="css/app.css?v=22">
+<link rel="stylesheet" href="css/app.css?v=24">
 </head>
 <body>
 <noscript><p class="boot">Ative o JavaScript para entrar no Estúdio HS3D.</p></noscript>
 <p class="boot" id="boot-error" hidden></p>
 
 <!-- LOGIN -->
-<section class="tela login" id="tela-login">
+<section class="tela login" id="tela-login" role="main">
   <form id="fLogin" novalidate>
-    <b class="marca grande">Estúdio<br>HS 3D</b>
+    <h1 class="sr">Entrar no Estúdio HS 3D</h1>
+    <b class="marca grande" aria-hidden="true">Estúdio<br>HS 3D</b>
     <p>Painel de aprovação. Nenhum vídeo sai sem passar por aqui.</p>
     <label class="campo"><span>E-mail</span><input id="email" type="email" autocomplete="username" inputmode="email" placeholder="voce@exemplo.com" required></label>
     <label class="campo"><span>Senha</span><input id="senha" type="password" autocomplete="current-password" required></label>
@@ -53,7 +54,8 @@
   <p class="faixa" id="faixaV2" hidden></p>
 
   <!-- INÍCIO: painel consolidado (fila em andamento + hoje + números) -->
-  <section class="tela on" id="tela-fila">
+  <section class="tela on" id="tela-fila" role="main">
+   <h1 class="sr">Início do Estúdio HS 3D</h1>
    <div class="home">
     <section class="painel p-fila p-estudio" aria-label="Estúdio">
     <div class="est-topo">
@@ -145,7 +147,7 @@
           <button class="ver-tudo" type="button" data-ir="hoje" aria-label="Ver tudo de Hoje">Ver tudo</button></header>
         <div class="hoje-carrossel">
           <button type="button" class="hoje-nav prev" id="hojePrev" aria-label="Canais anteriores">‹</button>
-          <div class="hoje-mini" id="hojeMini"><div class="sk sk-bloco"></div><div class="sk sk-bloco"></div></div>
+          <div class="hoje-mini" id="hojeMini" role="group" tabindex="0" aria-label="Canais de hoje (role para os lados)"><div class="sk sk-bloco"></div><div class="sk sk-bloco"></div></div>
           <button type="button" class="hoje-nav next" id="hojeNext" aria-label="Próximos canais">›</button>
         </div>
       </section>
@@ -165,7 +167,7 @@
   </section>
 
   <!-- HOJE -->
-  <section class="tela" id="tela-hoje">
+  <section class="tela" id="tela-hoje" role="main">
     <div class="pagina">
       <h1 id="hojeTitulo">Hoje</h1>
       <p class="lead">Horários do dia de cada canal contra a meta. Verde = vídeo postado (ou agendado, se ainda não saiu); tracejado = vago.</p>
@@ -174,7 +176,7 @@
   </section>
 
   <!-- METAS -->
-  <section class="tela" id="tela-metas">
+  <section class="tela" id="tela-metas" role="main">
     <div class="pagina">
       <h1>Metas</h1>
       <section class="formatos-bloco" aria-labelledby="tFormatos">
@@ -192,7 +194,7 @@
   </section>
 
   <!-- NOVO -->
-  <section class="tela" id="tela-novo">
+  <section class="tela" id="tela-novo" role="main">
     <div class="pagina estreita">
       <h1>Novo formato</h1>
       <div class="modo" role="tablist" aria-label="Tipo de pedido">
@@ -261,7 +263,7 @@
   </section>
 
   <!-- NÚMEROS -->
-  <section class="tela" id="tela-numeros">
+  <section class="tela" id="tela-numeros" role="main">
     <div class="pagina">
       <h1>Números</h1>
       <p class="lead">Seguidores, views e curtidas de cada canal, só das contas dele. O Mac busca o que é público a cada 6 h, os agentes de postagem coletam nos portais do canal todo dia às 9h (só leitura) e o que faltar você informa à mão.</p>
@@ -295,7 +297,7 @@
   </section>
 
   <!-- CANAIS (v9: hs3d_channels) -->
-  <section class="tela" id="tela-canais">
+  <section class="tela" id="tela-canais" role="main">
     <div class="pagina">
       <h1>Canais</h1>
       <p class="lead">Cada canal é uma linha aqui. Canal novo não precisa de SQL: crie abaixo (ou cadastre um perfil em Números) e ele já aparece na Fila, nas Metas e em Novo. Postar sozinho num canal novo ainda precisa, uma vez, do Chrome logado e da rotina de postagem dele.</p>
@@ -312,7 +314,7 @@
   </section>
 
   <!-- DIÁRIO -->
-  <section class="tela" id="tela-diario">
+  <section class="tela" id="tela-diario" role="main">
     <div class="pagina">
       <h1>Diário da esteira</h1>
       <p class="lead">Últimas linhas da nota “Diário da esteira” do Maestri. Cada terminal escreve uma linha quando termina algo.</p>
@@ -333,6 +335,6 @@
 
 <script src="js/supabase.umd.js"></script>
 <script src="js/config.js?v=9"></script>
-<script src="js/app.js?v=23"></script>
+<script src="js/app.js?v=24"></script>
 </body>
 </html>

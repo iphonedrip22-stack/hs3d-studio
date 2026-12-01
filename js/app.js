@@ -133,7 +133,7 @@ async function mostrarAlerta(){
     $("#app").prepend(el); }
   el.hidden=false;
   el.textContent="";
-  its.forEach(i=>{const p=document.createElement("p"); p.style.margin="2px 0"; p.textContent="⚠ "+String(i.msg||""); el.appendChild(p);});
+  its.forEach(i=>{const p=document.createElement("p"); p.style.margin="2px 0"; p.textContent=String(i.msg||""); el.appendChild(p);});
 }
 
 /* ---------- dados ---------- */
@@ -712,7 +712,7 @@ function renderHojeMini(){
     return `<div class="hm-canal ${esc(k)}">
       <div class="hm-topo"><div><h3>${esc(nome)}</h3><small>${meta?`meta: ${meta} por dia${hs.length?" · "+esc(hs.join(", ")):""}`:"sem meta diária"}</small></div>
         <span class="anel-m" role="img" aria-label="${feitos} de ${meta||0} postados hoje"><svg viewBox="0 0 46 46" aria-hidden="true"><circle class="f" cx="23" cy="23" r="18"/><circle class="v" cx="23" cy="23" r="18" data-o="${(ANEL*(1-pct)).toFixed(1)}" style="stroke-dashoffset:${hojeMiniVisto?(ANEL*(1-pct)).toFixed(1):ANEL}"/></svg><b>${feitos}/${meta||"–"}</b></span></div>
-      ${slots.length?`<ol class="hm-slots">${linhas}</ol>`:`<p class="vazio-mini"><b>Sem horários na meta</b><button class="link" data-ir="metas">Definir em Metas</button></p>`}
+      ${slots.length?`<ol class="hm-slots" tabindex="0" aria-label="Horários de hoje">${linhas}</ol>`:`<p class="vazio-mini"><b>Sem horários na meta</b><button class="link" data-ir="metas">Definir em Metas</button></p>`}
       <div class="metas-l">
         <div><span>Semana</span><b>${sem} de ${meta?meta*7:"–"} postados</b><span class="bar" style="--p:${meta?Math.min(1,sem/(meta*7)).toFixed(3):0}"><i></i></span></div>
         <div title="Aprovados por você e ainda não postados. A barra mostra quanto da meta da semana eles cobrem."><span>Fila aprovada</span><b>${fila} vídeo${fila===1?"":"s"}</b><span class="bar" style="--p:${meta?Math.min(1,fila/(meta*7)).toFixed(3):0}"><i></i></span></div>
@@ -797,7 +797,7 @@ function renderCalMini(){
       (it.hora?`<span class="cal-h">${esc(it.hora)}</span>`:"")+chip(videos.find(v=>v.id===it.id)||{title:it.id},it.canal,it.prev?(it.aguarda?"previsto na fila · espera tua aprovação":"na fila · espera pode postar"):it.plats.join(" · "),it.prev?(it.aguarda?"pv":"fl"):"ag")).join(""):ph.length?"":"<em>—</em>"}</span></li>`;
   };
   const nFila=Object.values(porDia).reduce((n,o)=>n+Object.values(o).filter(it=>it.prev&&!it.aguarda).length,0), nAgd=Object.values(porDia).reduce((n,o)=>n+Object.values(o).filter(it=>!it.prev).length,0);
-  box.innerHTML=`<p class="cal-resumo"><span class="ok"><b>${postHoje.length}</b> postado${postHoje.length===1?"":"s"} hoje</span><span><b>${nFila}</b> na fila</span><span><b>${nAgd}</b> agendado${nAgd===1?"":"s"}</span>${pAprovar?`<span><b>${pAprovar}</b> esperando tua aprovação</span>`:""}</p><ol class="cal-lista">
+  box.innerHTML=`<p class="cal-resumo"><span class="ok"><b>${postHoje.length}</b> postado${postHoje.length===1?"":"s"} hoje</span><span><b>${nFila}</b> na fila</span><span><b>${nAgd}</b> agendado${nAgd===1?"":"s"}</span>${pAprovar?`<span><b>${pAprovar}</b> esperando tua aprovação</span>`:""}</p><ol class="cal-lista" tabindex="0" aria-label="Fila de postagem por dia">
     ${prontos.length||pAprovar?`<li class="cal-prontos"><span class="cal-d"><b>Prontos</b><small>sem data</small></span><span class="cal-its">${prontos.length?prontos.map(v=>chip(v,v.channel,"pronto, aprovado","pr")).join(""):"<em>nenhum</em>"}${pAprovar?`<button class="link cal-aprovar" type="button" data-ir="fila">+${pAprovar} esperando tua aprovação</button>`:""}</span></li>`:""}
     ${dias.map(linhaDia).join("")}</ol>
     <p class="cal-leg"><span class="cal-chip pr"><i></i>pronto sem data</span><span class="cal-chip po"><i></i>postado</span><span class="cal-chip fl"><i></i>na fila</span><span class="cal-chip ag"><i></i>agendado</span><span class="cal-chip pv"><i></i>previsto</span>${Object.entries(CANAL).map(([k,n])=>`<span class="cal-chip ${esc(k)}"><i></i>${esc(n)}</span>`).join("")}</p>`;
@@ -842,7 +842,7 @@ function desenharMetas(foco){
         <label class="chave"><input type="checkbox" data-f="ativo" ${m.ativo!==false?"checked":""}><span></span><em>${m.ativo!==false?"Ativa":"Pausada"}</em></label>
       </div>
       <div class="campo"><span>Canal</span>
-        <select data-f="canal">${Object.entries(CANAL).map(([k,n])=>`<option value="${k}" ${!outro&&m.canal===k?"selected":""}>${esc(n)}</option>`).join("")}<option value="_outro" ${outro?"selected":""}>Outro canal / série</option></select>
+        <select data-f="canal" aria-label="Canal">${Object.entries(CANAL).map(([k,n])=>`<option value="${k}" ${!outro&&m.canal===k?"selected":""}>${esc(n)}</option>`).join("")}<option value="_outro" ${outro?"selected":""}>Outro canal / série</option></select>
         <input class="extra" data-f="canal_nome" value="${esc(outro?m.canal_nome:"")}" placeholder="Nome do canal novo" ${outro?"":"hidden"}></div>
       <div class="mc-linha">
         <div class="campo"><span>Vídeos por dia</span>
