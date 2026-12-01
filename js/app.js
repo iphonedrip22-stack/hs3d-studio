@@ -397,6 +397,7 @@ async function decidir(decisao,btn){
     if(f&&f.status==="liberado") await sb.rpc("hs3d_set_format_status",{p_id:f.id,p_status:"em_teste",p_reason:`Você reprovou “${it.title}”, que tinha passado sozinho: voltou a precisar de você.`});
   }
   $("#coment").value=""; pulso(btn); if(decisao!=="aprovado") fecharComent();
+  bs.forEach(b=>b.disabled=false); // religa também no sucesso: antes o #enviarComent ficava travado até recarregar a página
   await carregarTudo();
   if(!ehHermes(it.channel)) aviso(decisao==="aprovado"?"Aprovado. Agora salve o horário abaixo: com horário salvo, o Mac posta sozinho nesse horário."
     :decisao==="ajuste"?"Ajuste pedido. O agente do canal recebe no Mac e o vídeo volta pra sua fila.":"Reprovado com comentário. Nada será postado."); else
