@@ -146,7 +146,13 @@ ul,ol{list-style:none}
 .marca.grande{font-size:64px;line-height:.95;display:block;margin-bottom:14px;white-space:normal}
 .login p{color:var(--fosco)}
 .login .btn{width:100%;margin-top:24px}
+.regras-plat{padding:14px 16px 10px;border-top:1px solid var(--borda);color:var(--fosco);font-size:13px;line-height:1.45}
+.regras-plat .regras-in{max-width:640px;margin:0 auto}
+.regras-plat h2{font:700 13px/1.2 var(--disp);letter-spacing:.06em;text-transform:uppercase;color:var(--apagado);margin:0 0 6px}
+.regras-plat p{margin:0}
+.regras-plat b{color:var(--luz);font-weight:600}
 .rodape{padding:16px;border-top:1px solid var(--borda);color:var(--fosco);font-size:13px;text-align:center}
+.regras-plat+.rodape{border-top:0;padding-top:4px}
 
 @media(min-width:1000px){
   .marca{font-size:30px}
