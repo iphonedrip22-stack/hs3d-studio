@@ -1329,9 +1329,12 @@ function renderRoteiro(animar){
   const its=itensRoteiro(canal);
   if(!its.length){
     const h=`<p class="vazio-mini rt-vazio"><b>Nenhum roteiro em andamento em ${esc(CANAL[canal]||canal)}</b>Quando o Roteirista começar um episódio, ele aparece aqui.<button class="btn sm fantasma" type="button" data-ir="novo" data-novo="nova">Escrever do zero</button></p>`;
-    if(roteiroVisto!==h){ roteiroVisto=h; rtVistoId=null; box.innerHTML=h; stagger(box); } return;
+    if(roteiroVisto!==h){ roteiroVisto=h; rtVistoId=null; box.innerHTML=h; stagger(box); }
+    window.HS3DContinuar?.depoisRoteiro(); return;
   }
-  if(!its.find(v=>v.id===rtSel[canal])) rtSel[canal]=its[0].id;
+  /* card-v5: fila sem os postados; eles ficam atrás do chip "Postados" (js/continuar.js) */
+  const itsFila=window.HS3DContinuar?.filtrarFila?window.HS3DContinuar.filtrarFila(its,canal):its;
+  if(!itsFila.find(v=>v.id===rtSel[canal])) rtSel[canal]=(itsFila[0]||its[0]).id;
   const it=its.find(v=>v.id===rtSel[canal]), e=etapa(it);
   // não redesenha enquanto você digita (ideia ou comentário de linha)
   const ae=document.activeElement;
@@ -1358,7 +1361,9 @@ function renderRoteiro(animar){
     ?`<button class="btn sm" type="button" disabled title="Falta rodar a migration_v8_roteiro.sql no Supabase. “Aprovar” do vídeo significaria aprovado para postar, por isso aqui fica desligado.">Aprovar roteiro <span class="selo fila">em breve</span></button>`
     :ap&&!ap.mudou?`<button class="btn sm" type="button" id="rtAprovar" disabled>Roteiro aprovado ✓ <span class="selo voce">${esc(fmtData(ap.d.created_at))}</span></button>`
     :`<button class="btn sm" type="button" id="rtAprovar"${doMac?"":` disabled title="Aprovar fica disponível quando o texto do roteiro chegar do Mac."`}>${ap?"Aprovar nova versão do roteiro":"Aprovar roteiro"}</button>`;
-  const h=`${its.length>1?`<div class="chips rt-itens" role="group" aria-label="Episódios com roteiro">${its.map(v=>`<button type="button" data-rt="${esc(v.id)}" aria-pressed="${v.id===it.id}">${esc(v.episode||v.title)}${etapa(v)==="postado"?" · postado":""}</button>`).join("")}</div>`:""}
+  const chipsHTML=window.HS3DContinuar?.chipsHTML?window.HS3DContinuar.chipsHTML(its,itsFila,it,canal)
+    :(its.length>1?`<div class="chips rt-itens" role="group" aria-label="Episódios com roteiro">${its.map(v=>`<button type="button" data-rt="${esc(v.id)}" aria-pressed="${v.id===it.id}">${esc(v.episode||v.title)}${etapa(v)==="postado"?" · postado":""}</button>`).join("")}</div>`:"");
+  const h=`${chipsHTML}
     <div class="rt-cab"><b>${esc(it.title||"Sem título ainda")}</b>${it.episode?`<span>${esc(it.episode)}</span>`:""}<span class="selo ${e==="roteiro"?"voce":"fila"}${postado?" postado":""}">${esc(ETIQ[e]||e)}</span>
       ${ap?`<span class="selo ${ap.mudou?"fila":"voce"}">${ap.mudou?"roteiro mudou depois da aprovação":"roteiro aprovado"}</span>`:""}
       ${it.stage_note?`<p class="rt-nota">${esc(it.stage_note)}</p>`:""}</div>
@@ -1386,8 +1391,9 @@ function renderRoteiro(animar){
       <button class="btn fantasma sm" type="button" data-ir="novo" data-novo="nova">Escrever do zero</button>
       <p class="aviso" id="rtMsg" role="status"></p>
     </div>`;
-  if(h===roteiroVisto) return; const novo=rtVistoId!==it.id; roteiroVisto=h; rtVistoId=it.id;
+  if(h===roteiroVisto){ window.HS3DContinuar?.depoisRoteiro(); return; } const novo=rtVistoId!==it.id; roteiroVisto=h; rtVistoId=it.id;
   box.innerHTML=h; if(animar||novo) stagger(box);
+  window.HS3DContinuar?.depoisRoteiro();
 }
 function erroV8(error){
   const m=String(error?.message||"");
@@ -1596,5 +1602,13 @@ document.addEventListener("submit",async e=>{
   if(f.id==="fCanalNovo") f.reset();
   assinaturaCanais=""; await carregarTudo(); renderCanais();
 });
+
+
+/* card-v5: ponte só-leitura para o card "Continuar produção" (js/continuar.js). Não muda nada do resto do painel. */
+window.HS3DPainel={
+  sb, cfg, get canal(){return canal;}, get videos(){return videos;}, get decisoes(){return decisoes;}, get agenda(){return agenda;},
+  get canais(){return canais;}, CANAL, PLAT, ETIQ, etapa, TZ, hojeSP, diaSP, esc, toast, urlPoster, carregarTudo,
+  rerenderRoteiro(){ roteiroVisto=""; renderRoteiro(false); }, faltaTabela, itensRoteiro
+};
 
 })();

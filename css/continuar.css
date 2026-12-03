@@ -1,0 +1,108 @@
+/* card-v5: card "Continuar produção" no topo da aba Roteiro + chip "Postados".
+   Tudo com prefixo cp- / rt-fila / rt-postados para não mexer no resto do painel. Esboço: continuar-producao-v5.png */
+.cp-card{position:relative;min-width:0;padding:18px 20px;border:1px solid var(--borda);border-radius:var(--r-3);
+  background:linear-gradient(180deg,rgba(36,20,26,.92),rgba(28,17,21,.86));box-shadow:var(--e-1);overflow:hidden;--cor:var(--tung)}
+.cp-card::before{content:"";position:absolute;inset:0 24px auto;height:1px;background:linear-gradient(90deg,transparent,rgba(246,234,208,.28),transparent)}
+.cp-card::after{content:"";position:absolute;inset:0 0 auto 0;height:3px;background:var(--cor)}
+.cp-card.zeca{--cor:var(--zeca)}.cp-card.curioso{--cor:var(--curioso)}.cp-card.iasm{--cor:var(--iasm)}
+.cp-topo{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:4px}
+.cp-canal{font:700 var(--t-sm)/1 var(--disp);letter-spacing:.06em;text-transform:uppercase;color:var(--cor)}
+.cp-topo .selo{margin-left:auto}
+.cp-topo .selo + .selo{margin-left:0}
+.cp-card h3{font:700 var(--t-xl)/1.15 var(--disp);letter-spacing:.01em;margin-top:4px;overflow-wrap:anywhere}
+.cp-contexto{margin-top:4px;font-size:var(--t-md);color:var(--fosco)}
+.cp-corpo{margin-top:14px}
+.cp-card .selo.andamento{background:var(--tung);color:var(--breu)}
+
+/* Zeca: versões A/B */
+.cp-ab{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.cp-versao{display:flex;flex-direction:column;gap:10px;min-width:0;padding:12px;border:1px solid var(--borda);border-radius:var(--r-2);background:rgba(23,15,18,.55)}
+.cp-versao.lider{border-color:rgba(232,121,74,.55);box-shadow:0 0 0 1px rgba(232,121,74,.18)}
+.cp-versao.escolhida{border-color:var(--tung);box-shadow:0 0 0 1px rgba(240,169,58,.25)}
+.cp-versao-cab{display:flex;align-items:center;gap:8px}
+.cp-versao-cab b{font:700 var(--t-lg)/1 var(--disp)}
+.cp-lider-tag{margin-left:auto;font-size:var(--t-xs);font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--luz);background:rgba(232,121,74,.22);padding:3px 8px;border-radius:var(--r-pill)}
+.cp-lider-tag.esc{background:var(--tung);color:var(--breu)}
+.cp-thumb{position:relative;width:100%;aspect-ratio:16/9;border-radius:var(--r-2);overflow:hidden;background:#2b1a20;border:1px solid var(--borda);display:grid;place-items:center}
+.cp-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.75}
+.cp-thumb .cp-letra{position:relative;font:700 56px/1 var(--disp);color:var(--luz);text-shadow:0 4px 18px rgba(0,0,0,.6)}
+.cp-thumb.b{background:linear-gradient(180deg,#1a1520,#120c10 75%)}
+.cp-thumb.a{background:radial-gradient(120% 80% at 70% 20%, rgba(240,169,58,.28), transparent 55%),linear-gradient(180deg,#3a1a14,#170f12 70%)}
+.cp-resumo{font-size:var(--t-md);color:var(--luz);line-height:1.35}
+.cp-resumo.vazio{color:var(--texto-apagado);font-style:italic}
+
+/* apuração */
+.cp-apuracao{margin-top:12px;padding:12px 14px;border:1px solid var(--borda);border-radius:var(--r-2);background:rgba(23,15,18,.55)}
+.cp-apuracao.destaque{border-color:rgba(232,121,74,.45);box-shadow:0 0 0 1px rgba(232,121,74,.12)}
+.cp-ap-topo{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-bottom:8px}
+.cp-ap-topo b.cp-vence{font:700 18px/1.15 var(--disp);color:var(--luz)}
+.cp-ap-topo .cp-placar{font:700 22px/1 var(--disp);color:var(--luz)}
+.cp-ap-acoes{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cp-lido{font-size:var(--t-xs);color:var(--texto-apagado)}
+.cp-ap-linhas{display:grid;gap:6px}
+.cp-ap-linha{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:var(--t-sm)}
+.cp-ap-linha .lab{font:700 var(--t-md)/1 var(--disp)}
+.cp-plats{display:flex;flex-wrap:wrap;gap:6px;color:var(--fosco);font-size:var(--t-xs)}
+.cp-pl{font-size:var(--t-xs);padding:2px 8px;border-radius:var(--r-pill);border:1px solid currentColor}
+.cp-pl.youtube{color:var(--yt)}.cp-pl.instagram{color:var(--ig)}.cp-pl.tiktok{color:var(--tt)}
+.cp-pl.falhou{opacity:.6;border-style:dashed}
+.cp-ap-nota{margin-top:8px;font-size:var(--t-xs);color:var(--fosco);line-height:1.4}
+.cp-ap-nota strong{color:var(--luz);font-weight:600}
+.cp-ap-nota.aviso-falha{color:var(--erro)}
+
+/* Curioso / IASM: sinais dos comentários */
+.cp-sinais{margin-top:12px;padding:12px 14px;border:1px solid var(--borda);border-radius:var(--r-2);background:rgba(23,15,18,.45)}
+.cp-sinais h4{margin:0 0 8px;font:700 15px/1 var(--disp);color:var(--texto-mudo);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cp-pedido{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 10px;align-items:center;font-size:var(--t-md);padding:4px 0}
+.cp-pedido b{font:700 var(--t-base)/1 var(--disp);color:var(--luz);min-width:1.6em}
+.cp-pedido small{display:block;font-size:var(--t-xs);color:var(--texto-apagado)}
+.cp-temas{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.cp-tema{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:0 10px;border-radius:var(--r-pill);border:1px solid var(--borda);background:var(--sup-3);font-size:var(--t-sm);color:var(--luz)}
+.cp-tema em{font-style:normal;font:700 var(--t-xs)/1 var(--disp);color:var(--iasm)}
+.cp-vazio{font-size:var(--t-sm);color:var(--texto-apagado);padding:4px 0}
+
+.cp-check{padding:12px 14px;border:1px solid var(--borda);border-radius:var(--r-2);background:rgba(23,15,18,.4)}
+.cp-check h4{margin:0 0 8px;font:700 17px/1 var(--disp);color:var(--texto-mudo)}
+.cp-check ul{display:grid;gap:6px}
+.cp-check li{display:flex;align-items:flex-start;gap:10px;font-size:15px}
+.cp-check .ck{flex:none;width:20px;height:20px;margin-top:1px;border-radius:var(--r-1);background:var(--ok);color:var(--breu);display:grid;place-items:center;box-shadow:0 0 0 3px rgba(165,214,160,.12)}
+.cp-check .ck svg{width:12px;height:12px;stroke:currentColor;stroke-width:2.4;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.cp-check li small{display:block;font-size:var(--t-xs);color:var(--texto-apagado);font-weight:400}
+
+.cp-campo{display:block;margin-top:12px}
+.cp-campo>span{display:block;font-size:var(--t-md);color:var(--fosco);margin-bottom:6px}
+.cp-campo input,.cp-campo textarea{width:100%;padding:12px 14px;background:var(--veludo);border:1px solid var(--borda);border-radius:var(--r-2);min-height:48px;font-size:var(--t-base);color:var(--luz)}
+.cp-campo textarea{min-height:72px;resize:vertical}
+.cp-campo.enviado input,.cp-campo.enviado textarea{opacity:.85;border-color:var(--tung)}
+.cp-sugestao{display:block;margin-top:6px;font-size:var(--t-xs);color:var(--texto-apagado)}
+
+.cp-andamento{margin-top:14px;padding:14px 16px;border:1px solid var(--tung);border-radius:var(--r-2);background:rgba(240,169,58,.1);box-shadow:0 0 0 1px rgba(240,169,58,.16),0 0 22px rgba(240,169,58,.12)}
+.cp-andamento b{display:block;font:700 22px/1.15 var(--disp);color:var(--tung);letter-spacing:.01em}
+.cp-andamento .linha{margin-top:8px;font-size:15px;color:var(--luz);line-height:1.4;overflow-wrap:anywhere}
+.cp-andamento .quando{display:block;margin-top:4px;font-size:var(--t-sm);color:var(--fosco)}
+.cp-andamento .mac{display:block;margin-top:4px;font-size:var(--t-xs);color:var(--texto-apagado)}
+
+.cp-acoes{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:12px;margin-top:14px}
+.cp-acoes .nota{flex:1;min-width:200px;font-size:var(--t-sm);color:var(--texto-apagado)}
+.cp-acoes.ab{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.cp-acoes .btn{min-height:46px;font-size:var(--t-base);padding:0 14px;white-space:normal}
+.cp-acoes.simples .btn{white-space:nowrap}
+.cp-card .btn.escolhido{background:var(--tung);border-color:var(--tung);color:var(--breu);opacity:1}
+.cp-card .btn:disabled{opacity:.55;cursor:not-allowed}
+.cp-card .btn.escolhido:disabled{opacity:.9}
+.cp-msg{flex:1 1 100%;margin:0}
+
+/* fila da aba Roteiro: próximos + chip "Postados" */
+.rt-fila{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.rt-fila .rt-itens{flex:1;min-width:0}
+.rt-postados{margin-left:auto;flex:none;border-style:dashed!important;color:var(--texto-mudo)}
+.rt-fila .rt-postados[aria-pressed=true]{background:var(--luz);border-color:var(--luz);color:var(--breu);border-style:solid!important}
+.rt-fila-vazia{font-size:var(--t-sm);color:var(--texto-apagado);padding:6px 2px}
+
+@media (max-width:640px){
+  .cp-ab,.cp-acoes.ab{grid-template-columns:1fr}
+  .cp-ap-acoes{margin-left:0}
+}
+
+/* sem próximos na fila e "Postados" desligado: esconde o detalhe do episódio postado */
+#roteiroBox.cp-sem-proximos > .rt-cab, #roteiroBox.cp-sem-proximos > .rt-cols, #roteiroBox.cp-sem-proximos > .rt-acoes{display:none}
