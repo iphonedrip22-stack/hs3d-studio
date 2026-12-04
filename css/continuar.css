@@ -99,7 +99,9 @@
 .rt-fila .rt-postados[aria-pressed=true]{background:var(--luz);border-color:var(--luz);color:var(--breu);border-style:solid!important}
 .rt-fila-vazia{font-size:var(--t-sm);color:var(--texto-apagado);padding:6px 2px}
 
-@media (max-width:640px){
+/* colunas A/B encolhem com o container; empilham só em telas estreitas */
+.cp-ab,.cp-acoes.ab{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media (max-width:700px){
   .cp-ab,.cp-acoes.ab{grid-template-columns:1fr}
   .cp-ap-acoes{margin-left:0}
 }
@@ -116,11 +118,94 @@
   .home.aba-roteiro .p-fila,
   .home.aba-roteiro .home-dir{min-height:0;position:static}
 }
-.home.aba-roteiro{overflow-x:clip}
+
+/* nada no Roteiro pode alargar a página: o card e a caixa encolhem com a janela */
+.home.aba-roteiro,
+.home.aba-roteiro .p-fila,
+.home.aba-roteiro .home-dir,
 .home.aba-roteiro #aba-roteiro,
 .home.aba-roteiro #roteiroBox,
 .home.aba-roteiro .cp-card,
+.home.aba-roteiro .rt-fila{
+  min-width:0;
+  max-width:100%;
+}
+.home.aba-roteiro #roteiroBox,
+.home.aba-roteiro .cp-card{overflow-x:hidden}
+
+/* a fileira de episódios rola só dentro dela; não empurra A/B pra fora */
+.home.aba-roteiro .rt-fila{flex-wrap:nowrap}
+.home.aba-roteiro .rt-fila .rt-itens{
+  flex:1 1 0;
+  min-width:0;
+  max-width:100%;
+  flex-wrap:nowrap;
+  overflow-x:auto;
+  overscroll-behavior-x:contain;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:thin;
+}
+
+/* A e B compactos, quase quadrados, como no esboço v5 — não esticam em retângulo largo.
+   O quadro de votos fica na largura do card, pra o texto não empilhar e roubar altura. */
 .home.aba-roteiro .cp-ab,
-.home.aba-roteiro .cp-acoes.ab{min-width:0;max-width:100%}
-/* thumbs um pouco mais baixos pra os dois botões caberem na tela do laptop (1280×800 / 1440×900) */
-.home.aba-roteiro .cp-thumb{max-height:min(200px,22vh)}
+.home.aba-roteiro .cp-acoes.ab{
+  width:100%;
+  max-width:36rem;
+  min-width:0;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+}
+.home.aba-roteiro .cp-thumb{
+  aspect-ratio:1/1;
+  width:100%;
+  max-width:min(200px,22vh);
+  max-height:min(200px,22vh);
+  min-width:0;
+  height:auto;
+}
+
+/* janela baixa (~1024×666): aperta o vertical pra votos, botões e chips caberem na tela */
+/* um pouco mais compacto no Roteiro em qualquer altura, pra chips não caírem da tela */
+.home.aba-roteiro #roteiroBox{gap:10px}
+.home.aba-roteiro .cp-apuracao{padding:10px 14px}
+.home.aba-roteiro .cp-ap-topo{margin-bottom:4px}
+.home.aba-roteiro .cp-ap-linhas{gap:4px}
+.home.aba-roteiro .cp-ap-nota{margin-top:4px}
+.home.aba-roteiro .cp-acoes{margin-top:10px}
+
+@media (max-height:820px){
+  .home.aba-roteiro .est-topo{margin-bottom:4px}
+  .home.aba-roteiro #roteiroBox{gap:4px}
+  .home.aba-roteiro .cp-card{padding:8px 18px}
+  .home.aba-roteiro .cp-apuracao{padding:8px 12px}
+  .home.aba-roteiro .cp-acoes{margin-top:6px}
+  .home.aba-roteiro .cp-thumb{
+    max-width:min(140px,18vh);
+    max-height:min(140px,18vh);
+  }
+}
+@media (max-height:740px){
+  .home.aba-roteiro{padding-top:0;padding-bottom:8px}
+  .home.aba-roteiro .est-topo{margin-bottom:0}
+  .home.aba-roteiro .rt-itens{padding-bottom:0}
+  .home.aba-roteiro #roteiroBox{gap:4px}
+  .home.aba-roteiro .cp-card{padding:6px 16px}
+  .home.aba-roteiro .cp-contexto{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+  .home.aba-roteiro .cp-resumo{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+  .home.aba-roteiro .cp-corpo{margin-top:6px}
+  .home.aba-roteiro .cp-apuracao{margin-top:6px;padding:6px 12px}
+  .home.aba-roteiro .cp-ap-topo{margin-bottom:2px}
+  .home.aba-roteiro .cp-ap-linhas{gap:2px}
+  .home.aba-roteiro .cp-ap-nota{margin-top:2px;max-height:1.55em;overflow:auto}
+  .home.aba-roteiro .cp-acoes{margin-top:6px}
+  .home.aba-roteiro .cp-acoes .btn{min-height:40px}
+  .home.aba-roteiro .cp-thumb{
+    max-width:100px;
+    max-height:100px;
+  }
+  .home.aba-roteiro .cp-thumb .cp-letra{font-size:40px}
+}
+@media (max-width:700px){
+  .home.aba-roteiro .cp-ab,
+  .home.aba-roteiro .cp-acoes.ab{grid-template-columns:1fr}
+}
