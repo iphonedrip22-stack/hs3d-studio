@@ -104,6 +104,7 @@ function irAba(n,foco){
   aba=n; $("#abas").style.setProperty("--i",ABAS.indexOf(n));
   $$("#abas [role=tab]").forEach(b=>{const on=b.dataset.aba===n; b.setAttribute("aria-selected",on); b.tabIndex=on?0:-1; if(on&&foco) b.focus();});
   ABAS.forEach(x=>{const p=$("#aba-"+x); p.hidden=x!==n; p.classList.toggle("on",x===n);});
+  const home=$(".home"); if(home) home.classList.toggle("aba-roteiro", n==="roteiro");
   if(n!=="desenho"){const v=$("#video"); if(!v.paused) v.pause();}
   if(n==="contas") renderContas(true); if(n==="roteiro") renderRoteiro(true);
 }
