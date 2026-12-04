@@ -188,22 +188,31 @@
   .home.aba-roteiro{padding-top:0;padding-bottom:8px}
   .home.aba-roteiro .est-topo{margin-bottom:0}
   .home.aba-roteiro .rt-itens{padding-bottom:0}
-  .home.aba-roteiro #roteiroBox{gap:4px}
-  .home.aba-roteiro .cp-card{padding:6px 16px}
-  .home.aba-roteiro .cp-contexto{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+  .home.aba-roteiro #roteiroBox{gap:2px}
+  .home.aba-roteiro .cp-card{padding:4px 16px}
+  .home.aba-roteiro .cp-topo{margin-bottom:2px}
+  .home.aba-roteiro .cp-card h3{margin-top:2px}
+  .home.aba-roteiro .cp-contexto{margin-top:2px;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
   .home.aba-roteiro .cp-resumo{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
-  .home.aba-roteiro .cp-corpo{margin-top:6px}
-  .home.aba-roteiro .cp-apuracao{margin-top:6px;padding:6px 12px}
+  .home.aba-roteiro .cp-corpo{margin-top:4px}
+  .home.aba-roteiro .cp-apuracao{margin-top:4px;padding:4px 12px}
   .home.aba-roteiro .cp-ap-topo{margin-bottom:2px}
   .home.aba-roteiro .cp-ap-linhas{gap:2px}
   .home.aba-roteiro .cp-ap-nota{margin-top:2px;max-height:1.55em;overflow:auto}
-  .home.aba-roteiro .cp-acoes{margin-top:6px}
+  .home.aba-roteiro .cp-acoes{margin-top:4px}
   .home.aba-roteiro .cp-acoes .btn{min-height:40px}
+  .home.aba-roteiro .cp-versao{padding:6px;gap:6px}
   .home.aba-roteiro .cp-thumb{
-    max-width:100px;
-    max-height:100px;
+    max-width:140px;
+    max-height:140px;
   }
-  .home.aba-roteiro .cp-thumb .cp-letra{font-size:40px}
+  .home.aba-roteiro .cp-thumb .cp-letra{font-size:48px}
+}
+/* janela ~1024px: alarga um pouco o par A/B e os botões pra preencher
+   o vazio à direita de B, sem esticar em retângulo nas telas maiores. */
+@media (max-width:1200px){
+  .home.aba-roteiro .cp-ab,
+  .home.aba-roteiro .cp-acoes.ab{max-width:100%}
 }
 @media (max-width:700px){
   .home.aba-roteiro .cp-ab,
