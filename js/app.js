@@ -147,7 +147,7 @@ async function carregarTudo(){
       $("#vazio").hidden=false;
       $("#vazio").textContent=semTabelas?"As tabelas do painel ainda não foram criadas no Supabase (falta colar o schema.sql no SQL Editor).":"Erro ao carregar a fila: "+r.error.message; }
     else { semTabelas=false; videos=r.data||[]; }
-    const [d,a,m,k,fm,sc,pv,fd,chs]=await Promise.all([
+    const [d,a,m,k,fm,sc,pv,chs]=await Promise.all([
       sb.from("hs3d_decisions").select("*").order("created_at",{ascending:false}).limit(1000),
       sb.from("hs3d_schedule").select("*").order("scheduled_at",{ascending:true}).limit(500),
       sb.from("hs3d_metas").select("*").order("ordem",{ascending:true}).order("created_at",{ascending:true}),
@@ -156,8 +156,6 @@ async function carregarTudo(){
       sb.from("hs3d_script_comments").select("*").order("created_at",{ascending:false}).limit(1000),
       /* postados de verdade: vídeos que a coleta (agentes nos portais + números públicos) achou nas redes */
       sb.from("hs3d_stats").select("channel,platform,source,video_ref,video_title,video_date,captured_at").eq("scope","video").order("captured_at",{ascending:true}).limit(10000),
-      /* fila só de exibição (data/fila_display.json). Nenhum job de postagem lê este arquivo. */
-      fetch("data/fila_display.json?v=1",{cache:"no-store"}).then(r=>r.ok?r.json():{slots:[]}).catch(()=>({slots:[]})),
       /* v9: lista de canais vem do banco; sem a tabela, fica a lista fixa (CANAL) */
       sb.from("hs3d_channels").select("*").order("ordem",{ascending:true}).order("id",{ascending:true})]);
     aplicarCanais(chs&&!chs.error?chs.data:null);
@@ -171,7 +169,7 @@ async function carregarTudo(){
     /* v8 só liga com a tabela nova E a coluna roteiro_md; sem migration a aba volta ao modo antigo */
     comentRot=sc.error?[]:(sc.data||[]);
     if(!pv.error){ postsVid=pv.data||[]; postadosCache=null; }
-    filaDisplay=(fd&&Array.isArray(fd.slots))?fd:{slots:[]};
+    filaDisplay={slots:[]}; /* JSON público de exibição removido (P16); vale a agenda e o stage_note */
     v8=!sc.error&&!semTabelas&&(!videos.length||Object.prototype.hasOwnProperty.call(videos[0],"roteiro_md"));
     $("#faixaV2").hidden=v2||semTabelas;
     $("#faixaV2").textContent="Falta rodar o migration_v2.sql no Supabase (projeto hs3d › SQL Editor). Até lá: metas, agenda e “Criar do zero” ficam só para leitura.";
@@ -557,7 +555,7 @@ const postadosNaSemana=canal=>[...diasDaSemanaSP()].reduce((s,d)=>s+contarPostad
 /* cadência padrão de exibição (fallback; a agenda e a meta salva continuam valendo) */
 const CADENCIA={curioso:{por_dia:3,horarios:["12:00","15:00","19:00"]},zeca:{por_dia:1,horarios:["21:00"]}};
 /* Fila datada só de exibição: NÃO usa hs3d_schedule (isso dispararia os jobs do Mac).
-   Fonte 1: data/fila_display.json. Fonte 2 (reserva): "slot AAAA-MM-DD HH:MM" / "Agenda pretendida" no stage_note.
+   Fonte: "slot AAAA-MM-DD HH:MM" / "Agenda pretendida" no stage_note (o JSON público de exibição foi removido).
    Se o vídeo já tiver linha em hs3d_schedule (ex.: z01 liberado), a agenda real prevalece e não se duplica. */
 function parseSlotNota(t){
   t=String(t||"");
