@@ -10,21 +10,30 @@
 <meta name="theme-color" content="#170f12">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Estúdio HS3D">
-<link rel="stylesheet" href="css/app.css?v=24">
-<link rel="stylesheet" href="css/continuar.css?v=3">
+<link rel="stylesheet" href="css/app.css?v=23">
 </head>
 <body>
 <noscript><p class="boot">Ative o JavaScript para entrar no Estúdio HS3D.</p></noscript>
 <p class="boot" id="boot-error" hidden></p>
 
+<!-- SERVIÇO INDISPONÍVEL (P33): 402 / rede caída -->
+<section class="tela login" id="tela-servico">
+  <form id="fServico" novalidate>
+    <b class="marca grande">Estúdio<br>HS 3D</b>
+    <p class="aviso erro" role="alert">Serviço indisponível.</p>
+    <p class="nota">Não consegui falar com o banco agora. Seus vídeos e agendas não foram mexidos. Tente de novo daqui a pouco.</p>
+    <button class="btn" id="tentarDeNovo" type="button">Tentar de novo</button>
+  </form>
+</section>
+
 <!-- LOGIN -->
-<section class="tela login" id="tela-login" role="main">
+<section class="tela login" id="tela-login">
   <form id="fLogin" novalidate>
-    <h1 class="sr">Entrar no Estúdio HS 3D</h1>
-    <b class="marca grande" aria-hidden="true">Estúdio<br>HS 3D</b>
-    <p>Painel de aprovação. Nenhum vídeo sai sem passar por aqui.</p>
+    <b class="marca grande">Estúdio<br>HS 3D</b>
+    <p>Aqui você aprova o vídeo e marca o horário. Com os dois, o Mac posta nesse horário. Nada é postado sem horário salvo. Se um formato estiver liberado, o Avaliador pode aprovar sozinho (hoje isso está pausado).</p>
     <label class="campo"><span>E-mail</span><input id="email" type="email" autocomplete="username" inputmode="email" placeholder="voce@exemplo.com" required></label>
     <label class="campo"><span>Senha</span><input id="senha" type="password" autocomplete="current-password" required></label>
+    <label class="ver-senha"><input id="verSenha" type="checkbox"><span>Mostrar senha</span></label>
     <button class="btn" id="btnEntrar" type="submit">Entrar no painel</button>
     <p class="aviso" id="loginMsg" role="status"></p>
     <p class="nota">Use o usuário criado no projeto Supabase hs3d.</p>
@@ -55,8 +64,7 @@
   <p class="faixa" id="faixaV2" hidden></p>
 
   <!-- INÍCIO: painel consolidado (fila em andamento + hoje + números) -->
-  <section class="tela on" id="tela-fila" role="main">
-   <h1 class="sr">Início do Estúdio HS 3D</h1>
+  <section class="tela on" id="tela-fila">
    <div class="home">
     <section class="painel p-fila p-estudio" aria-label="Estúdio">
     <div class="est-topo">
@@ -147,10 +155,15 @@
           <button class="mini-btn editar-metas" type="button" data-ir="metas">Editar metas</button>
           <button class="ver-tudo" type="button" data-ir="hoje" aria-label="Ver tudo de Hoje">Ver tudo</button></header>
         <div class="hoje-carrossel">
-          <button type="button" class="hoje-nav prev" id="hojePrev" aria-label="Canais anteriores">‹</button>
-          <div class="hoje-mini" id="hojeMini" role="group" tabindex="0" aria-label="Canais de hoje (role para os lados)"><div class="sk sk-bloco"></div><div class="sk sk-bloco"></div></div>
-          <button type="button" class="hoje-nav next" id="hojeNext" aria-label="Próximos canais">›</button>
+          <button type="button" class="hoje-nav prev" id="hojePrev" hidden aria-label="Ver canal anterior"></button>
+          <div class="hoje-mini" id="hojeMini"><div class="sk sk-bloco"></div><div class="sk sk-bloco"></div></div>
+          <button type="button" class="hoje-nav next" id="hojeNext" hidden aria-label="Ver próximo canal"></button>
         </div>
+      </section>
+      <section class="painel p-cal" aria-labelledby="tCalMini">
+        <header class="painel-topo"><h2 id="tCalMini">Fila</h2><span class="painel-sub">ordem de postagem · 12h, 15h, 19h e 21h</span>
+          <button class="ver-tudo" type="button" data-ir="hoje" aria-label="Ver o dia de hoje">Hoje</button></header>
+        <div class="cal-mini" id="calMini"><div class="sk sk-bloco"></div></div>
       </section>
       <section class="painel p-num" aria-labelledby="tNumMini">
         <header class="painel-topo"><h2 id="tNumMini">Números</h2>
@@ -158,17 +171,12 @@
           <button class="ver-tudo" type="button" data-ir="numeros" aria-label="Ver tudo de Números">Ver tudo</button></header>
         <div class="num-grid num-mini" id="numMini"><div class="sk sk-bloco"></div><div class="sk sk-bloco"></div><div class="sk sk-bloco"></div></div>
       </section>
-      <section class="painel p-cal" aria-labelledby="tCalMini">
-        <header class="painel-topo"><h2 id="tCalMini">Fila</h2><span class="painel-sub">ordem de postagem · 12h, 15h, 19h e 21h</span>
-          <button class="ver-tudo" type="button" data-ir="hoje" aria-label="Ver o dia de hoje">Hoje</button></header>
-        <div class="cal-mini" id="calMini"><div class="sk sk-bloco"></div></div>
-      </section>
     </div>
    </div>
   </section>
 
   <!-- HOJE -->
-  <section class="tela" id="tela-hoje" role="main">
+  <section class="tela" id="tela-hoje">
     <div class="pagina">
       <h1 id="hojeTitulo">Hoje</h1>
       <p class="lead">Horários do dia de cada canal contra a meta. Verde = vídeo postado (ou agendado, se ainda não saiu); tracejado = vago.</p>
@@ -177,12 +185,12 @@
   </section>
 
   <!-- METAS -->
-  <section class="tela" id="tela-metas" role="main">
+  <section class="tela" id="tela-metas">
     <div class="pagina">
       <h1>Metas</h1>
       <section class="formatos-bloco" aria-labelledby="tFormatos">
         <h2 id="tFormatos">Formatos</h2>
-        <p class="lead">Os 10 primeiros vídeos de cada formato passam por você. Com 10 revisados e 80% aprovados, aparece “Liberar formato”: aí o vídeo que o Avaliador aprovar vai direto pra Aprovado (continua na Fila com a etiqueta “liberado”). Pausa quando quiser. Postar continua precisando do seu ok.</p>
+        <p class="lead">Os 10 primeiros vídeos de cada formato passam por você. Com 10 revisados e 80% aprovados, aparece “Liberar formato”: aí o vídeo que o Avaliador aprovar vai direto pra Aprovado (continua na Fila com a etiqueta “liberado”). Pausa quando quiser. Hoje a auto-aprovação está pausada: todo vídeo passa por você. Postar continua precisando do seu ok.</p>
         <p class="faixa local" id="faixaV6" hidden>Falta rodar o migration_v6.sql no Supabase (projeto hs3d › SQL Editor). Até lá o progresso aparece, mas liberar fica desligado.</p>
         <div id="formatos"></div>
       </section>
@@ -195,7 +203,7 @@
   </section>
 
   <!-- NOVO -->
-  <section class="tela" id="tela-novo" role="main">
+  <section class="tela" id="tela-novo">
     <div class="pagina estreita">
       <h1>Novo formato</h1>
       <div class="modo" role="tablist" aria-label="Tipo de pedido">
@@ -216,7 +224,7 @@
             <label><input type="radio" name="canalL" value="iasm"><span>IA Sem Manual</span></label>
             <label><input type="radio" name="canalL" value="novo"><span>Canal novo</span></label>
           </div>
-          <input class="extra" id="canalNovoL" type="text" placeholder="Nome do canal ou série nova" hidden>
+          <label class="sr" for="canalNovoL">Nome do canal ou série nova</label><input class="extra" id="canalNovoL" type="text" placeholder="Nome do canal ou série nova" hidden>
         </div>
         <label class="campo"><span>Nome do formato (opcional)</span><input id="nomeFmt" type="text" placeholder="Ex.: curioso_ranking"></label>
         <label class="campo"><span>Notas</span><textarea id="notasFmt" placeholder="O que copiar da referência: ritmo, gancho, estilo de legenda"></textarea></label>
@@ -234,7 +242,7 @@
             <label><input type="radio" name="canalN" value="iasm"><span>IA Sem Manual</span></label>
             <label><input type="radio" name="canalN" value="novo" checked><span>Canal novo</span></label>
           </div>
-          <input class="extra" id="canalNovoN" type="text" placeholder="Nome do canal ou série nova">
+          <label class="sr" for="canalNovoN">Nome do canal ou série nova</label><input class="extra" id="canalNovoN" type="text" placeholder="Nome do canal ou série nova">
         </div>
         <div class="campo"><span>Estilo</span>
           <div class="seg tres">
@@ -242,7 +250,7 @@
             <label><input type="radio" name="estiloN" value="2D"><span>2D</span></label>
             <label><input type="radio" name="estiloN" value="outro"><span>Outro</span></label>
           </div>
-          <input class="extra" id="estiloOutro" type="text" placeholder="Ex.: stop motion, live action com IA" hidden>
+          <label class="sr" for="estiloOutro">Outro estilo</label><input class="extra" id="estiloOutro" type="text" placeholder="Ex.: stop motion, live action com IA" hidden>
         </div>
         <label class="campo"><span>Premissa / história</span><textarea id="nPremissa" required placeholder="Do que se trata, qual o gancho de cada episódio, como termina"></textarea></label>
         <label class="campo"><span>Personagens</span><textarea id="nPers" placeholder="Quem aparece, aparência, jeito de falar"></textarea></label>
@@ -264,7 +272,7 @@
   </section>
 
   <!-- NÚMEROS -->
-  <section class="tela" id="tela-numeros" role="main">
+  <section class="tela" id="tela-numeros">
     <div class="pagina">
       <h1>Números</h1>
       <p class="lead">Seguidores, views e curtidas de cada canal, só das contas dele. O Mac busca o que é público a cada 6 h, os agentes de postagem coletam nos portais do canal todo dia às 9h (só leitura) e o que faltar você informa à mão.</p>
@@ -287,7 +295,7 @@
       <details class="num-add" id="numAddConta"><summary>+ Adicionar conta (canal novo ou plataforma que falta)</summary>
         <form id="fNumConta" class="num-form">
           <label class="campo"><span>Canal</span><select id="ncCanal"></select></label>
-          <input class="extra" id="ncCanalNovo" type="text" placeholder="Nome do canal novo" hidden>
+          <label class="sr" for="ncCanalNovo">Nome do canal novo</label><input class="extra" id="ncCanalNovo" type="text" placeholder="Nome do canal novo" hidden>
           <div class="duas">
             <label class="campo"><span>Plataforma</span><select id="ncPlat"><option value="youtube">YouTube</option><option value="instagram">Instagram</option><option value="tiktok">TikTok</option></select></label>
             <label class="campo"><span>@ do perfil ou link</span><input id="ncHandle" type="text" required placeholder="@canal"></label>
@@ -298,7 +306,7 @@
   </section>
 
   <!-- CANAIS (v9: hs3d_channels) -->
-  <section class="tela" id="tela-canais" role="main">
+  <section class="tela" id="tela-canais">
     <div class="pagina">
       <h1>Canais</h1>
       <p class="lead">Cada canal é uma linha aqui. Canal novo não precisa de SQL: crie abaixo (ou cadastre um perfil em Números) e ele já aparece na Fila, nas Metas e em Novo. Postar sozinho num canal novo ainda precisa, uma vez, do Chrome logado e da rotina de postagem dele.</p>
@@ -315,7 +323,7 @@
   </section>
 
   <!-- DIÁRIO -->
-  <section class="tela" id="tela-diario" role="main">
+  <section class="tela" id="tela-diario">
     <div class="pagina">
       <h1>Diário da esteira</h1>
       <p class="lead">Últimas linhas da nota “Diário da esteira” do Maestri. Cada terminal escreve uma linha quando termina algo.</p>
@@ -334,9 +342,8 @@
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="js/supabase.umd.js"></script>
+<script src="js/supabase.umd.js" integrity="sha256-Qdi7c0qBLEG4dqVb60EP6Be185EO/6LAyuUZnv3R5HQ=" crossorigin="anonymous"></script>
 <script src="js/config.js?v=9"></script>
-<script src="js/app.js?v=26"></script>
-<script src="js/continuar.js?v=1"></script>
+<script src="js/app.js?v=23"></script>
 </body>
 </html>

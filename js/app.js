@@ -47,33 +47,77 @@ function pulso(btn){btn.classList.remove("ok-pulso");void btn.offsetWidth;btn.cl
 function stagger(root){ if(!root) return; Array.from(root.children).forEach((c,i)=>{c.style.setProperty("--i",Math.min(i,12));c.classList.add("entra");}); }
 
 /* ---------- login ---------- */
-function mostrarLogin(){ $("#app").hidden=true; $("#tela-login").classList.add("on"); }
+/* P33: 402 (cota/pagamento do Supabase) ou rede caída = serviço indisponível, não tela de login.
+   Senha errada (400/401, "invalid login") NÃO entra aqui. 502/503/504 contam como serviço fora. */
+function falhaServico(err){
+  if(!err) return false;
+  const st=Number(err.status||err.statusCode||err.code);
+  if(st===402||st===502||st===503||st===504) return true;
+  if(/^(AbortError|TimeoutError|AuthRetryableFetchError)$/.test(err.name||"")) return true;
+  return /\b402\b|payment required|failed to fetch|fetch failed|networkerror|network request failed|load failed|timed? ?out|timeout/i.test(String(err.message||err));
+}
+let servicoFora=false, checagemPronta=false;
+function mostrarLogin(){ if(servicoFora) return mostrarServicoIndisponivel(); $("#app").hidden=true; $("#tela-servico").classList.remove("on"); $("#tela-login").classList.add("on"); }
+function mostrarServicoIndisponivel(){ servicoFora=true; $("#app").hidden=true; $("#tela-login").classList.remove("on"); $("#tela-servico").classList.add("on"); }
+async function checarServico(){
+  try{
+    const r=await sb.from("hs3d_videos").select("id").limit(1);
+    if(r.error&&falhaServico({status:r.status,name:r.error.name,message:r.error.message})){ mostrarServicoIndisponivel(); return false; }
+    return true;
+  }catch(e){ mostrarServicoIndisponivel(); return false; }
+}
+async function tentarDeNovo(){
+  const ok=await checarServico();
+  if(!ok) return;
+  servicoFora=false;
+  $("#tela-servico").classList.remove("on");
+  if(sessaoVista){ $("#app").hidden=false; carregarTudo(); return; }
+  try{
+    const {data,error}=await sb.auth.getSession();
+    if(error&&falhaServico(error)) mostrarServicoIndisponivel();
+    else if(data.session){ sessaoVista=true; mostrarApp(data.session); }
+    else mostrarLogin();
+  }catch(e){ falhaServico(e)?mostrarServicoIndisponivel():mostrarLogin(); }
+}
 function mostrarApp(session){
-  $("#tela-login").classList.remove("on"); $("#app").hidden=false;
+  servicoFora=false;
+  $("#tela-login").classList.remove("on"); $("#tela-servico").classList.remove("on"); $("#app").hidden=false;
   $("#quem").textContent=session?.user?.email||"";
   carregarTudo(); carregarNumeros(); ligarRealtime();
 }
+$("#verSenha").addEventListener("change",e=>{$("#senha").type=e.target.checked?"text":"password";});
 $("#fLogin").addEventListener("submit",async e=>{
   e.preventDefault();
   const email=$("#email").value.trim(), senha=$("#senha").value;
   const msg=$("#loginMsg"); msg.className="aviso";
   if(!email||!senha){msg.textContent="Preencha e-mail e senha.";return;}
   $("#btnEntrar").disabled=true; $("#btnEntrar").classList.add("carregando"); msg.textContent="Entrando…";
-  const {error}=await sb.auth.signInWithPassword({email,password:senha});
+  let error;
+  try{ ({error}=await sb.auth.signInWithPassword({email,password:senha})); }catch(x){ error=x; }
   $("#btnEntrar").disabled=false; $("#btnEntrar").classList.remove("carregando");
+  if(error&&falhaServico(error)){msg.textContent="";mostrarServicoIndisponivel();return;}
   if(error){msg.className="aviso erro";msg.textContent=/invalid/i.test(error.message)?"E-mail ou senha incorretos.":"Não consegui entrar: "+error.message;}
   else {msg.textContent="";$("#senha").value="";}
 });
 $("#btnSair").addEventListener("click",()=>sb.auth.signOut());
 let sessaoVista=false;
-sb.auth.onAuthStateChange((_ev,session)=>{ if(session){ if(!sessaoVista){sessaoVista=true;mostrarApp(session);} } else {sessaoVista=false;mostrarLogin();} });
-sb.auth.getSession().then(({data})=>{ if(data.session){ if(!sessaoVista){sessaoVista=true;mostrarApp(data.session);} } else mostrarLogin(); })
-  .catch(()=>mostrarLogin());
+sb.auth.onAuthStateChange((_ev,session)=>{ if(session){ if(!sessaoVista){sessaoVista=true;mostrarApp(session);} } else {sessaoVista=false; if(checagemPronta) mostrarLogin();} });
+$("#tentarDeNovo").addEventListener("click",tentarDeNovo);
+(async function iniciarPainel(){
+  const ok=await checarServico();
+  checagemPronta=true;
+  if(!ok) return;
+  try{
+    const {data,error}=await sb.auth.getSession();
+    if(error&&falhaServico(error)){ mostrarServicoIndisponivel(); return; }
+    if(data.session){ if(!sessaoVista){sessaoVista=true;mostrarApp(data.session);} } else mostrarLogin();
+  }catch(e){ falhaServico(e)?mostrarServicoIndisponivel():mostrarLogin(); }
+})();
 
 /* ---------- navegação ---------- */
 function ir(t){
   telaAtual=t; fecharMenu();
-  $$(".tela").forEach(s=>{ if(s.id!=="tela-login") s.classList.toggle("on",s.id==="tela-"+t); });
+  $$(".tela").forEach(s=>{ if(s.id!=="tela-login"&&s.id!=="tela-servico") s.classList.toggle("on",s.id==="tela-"+t); });
   marcaRail();
   if(t!=="fila"){const v=$("#video"); if(!v.paused) v.pause();}
   scrollTo({top:0,behavior:reduz.matches?"auto":"smooth"});
@@ -104,7 +148,6 @@ function irAba(n,foco){
   aba=n; $("#abas").style.setProperty("--i",ABAS.indexOf(n));
   $$("#abas [role=tab]").forEach(b=>{const on=b.dataset.aba===n; b.setAttribute("aria-selected",on); b.tabIndex=on?0:-1; if(on&&foco) b.focus();});
   ABAS.forEach(x=>{const p=$("#aba-"+x); p.hidden=x!==n; p.classList.toggle("on",x===n);});
-  const home=$(".home"); if(home) home.classList.toggle("aba-roteiro", n==="roteiro");
   if(n!=="desenho"){const v=$("#video"); if(!v.paused) v.pause();}
   if(n==="contas") renderContas(true); if(n==="roteiro") renderRoteiro(true);
 }
@@ -134,7 +177,7 @@ async function mostrarAlerta(){
     $("#app").prepend(el); }
   el.hidden=false;
   el.textContent="";
-  its.forEach(i=>{const p=document.createElement("p"); p.style.margin="2px 0"; p.textContent=String(i.msg||""); el.appendChild(p);});
+  its.forEach(i=>{const p=document.createElement("p"); p.style.margin="2px 0"; p.textContent="⚠ "+String(i.msg||""); el.appendChild(p);});
 }
 
 /* ---------- dados ---------- */
@@ -143,11 +186,12 @@ async function carregarTudo(){
   if(carregando) return; carregando=true;
   try{
     const r=await sb.from("hs3d_videos").select("*").order("produced_at",{ascending:false,nullsFirst:true});
+    if(r.error&&falhaServico({status:r.status,name:r.error.name,message:r.error.message})){ mostrarServicoIndisponivel(); return; }
     if(r.error){ semTabelas=faltaTabela(r.error); videos=[];
       $("#vazio").hidden=false;
       $("#vazio").textContent=semTabelas?"As tabelas do painel ainda não foram criadas no Supabase (falta colar o schema.sql no SQL Editor).":"Erro ao carregar a fila: "+r.error.message; }
     else { semTabelas=false; videos=r.data||[]; }
-    const [d,a,m,k,fm,sc,pv,chs]=await Promise.all([
+    const [d,a,m,k,fm,sc,pv,fd,chs]=await Promise.all([
       sb.from("hs3d_decisions").select("*").order("created_at",{ascending:false}).limit(1000),
       sb.from("hs3d_schedule").select("*").order("scheduled_at",{ascending:true}).limit(500),
       sb.from("hs3d_metas").select("*").order("ordem",{ascending:true}).order("created_at",{ascending:true}),
@@ -156,8 +200,12 @@ async function carregarTudo(){
       sb.from("hs3d_script_comments").select("*").order("created_at",{ascending:false}).limit(1000),
       /* postados de verdade: vídeos que a coleta (agentes nos portais + números públicos) achou nas redes */
       sb.from("hs3d_stats").select("channel,platform,source,video_ref,video_title,video_date,captured_at").eq("scope","video").order("captured_at",{ascending:true}).limit(10000),
+      /* fila só de exibição (data/fila_display.json). Nenhum job de postagem lê este arquivo. */
+      fetch("data/fila_display.json?v=1",{cache:"no-store"}).then(r=>r.ok?r.json():{slots:[]}).catch(()=>({slots:[]})),
       /* v9: lista de canais vem do banco; sem a tabela, fica a lista fixa (CANAL) */
       sb.from("hs3d_channels").select("*").order("ordem",{ascending:true}).order("id",{ascending:true})]);
+    const fora=[r,d,a,m,k,fm,sc,pv,chs].find(x=>x&&x.error&&falhaServico({status:x.status,name:x.error.name,message:x.error.message}));
+    if(fora){ mostrarServicoIndisponivel(); return; }
     aplicarCanais(chs&&!chs.error?chs.data:null);
     decisoes=d.error?[]:(d.data||[]);
     mostrarAlerta();
@@ -169,10 +217,11 @@ async function carregarTudo(){
     /* v8 só liga com a tabela nova E a coluna roteiro_md; sem migration a aba volta ao modo antigo */
     comentRot=sc.error?[]:(sc.data||[]);
     if(!pv.error){ postsVid=pv.data||[]; postadosCache=null; }
-    filaDisplay={slots:[]}; /* JSON público de exibição removido (P16); vale a agenda e o stage_note */
+    filaDisplay=(fd&&Array.isArray(fd.slots))?fd:{slots:[]};
     v8=!sc.error&&!semTabelas&&(!videos.length||Object.prototype.hasOwnProperty.call(videos[0],"roteiro_md"));
     $("#faixaV2").hidden=v2||semTabelas;
     $("#faixaV2").textContent="Falta rodar o migration_v2.sql no Supabase (projeto hs3d › SQL Editor). Até lá: metas, agenda e “Criar do zero” ficam só para leitura.";
+  }catch(e){ if(falhaServico(e)){ mostrarServicoIndisponivel(); return; } throw e;
   } finally { carregando=false; carregouUmaVez=true; $("#skFila").hidden=true; }
   renderFila(); renderHojeMini(); renderCalMini();
   if(telaAtual==="hoje") renderHoje();
@@ -557,7 +606,7 @@ const postadosNaSemana=canal=>[...diasDaSemanaSP()].reduce((s,d)=>s+contarPostad
 /* cadência padrão de exibição (fallback; a agenda e a meta salva continuam valendo) */
 const CADENCIA={curioso:{por_dia:3,horarios:["12:00","15:00","19:00"]},zeca:{por_dia:1,horarios:["21:00"]}};
 /* Fila datada só de exibição: NÃO usa hs3d_schedule (isso dispararia os jobs do Mac).
-   Fonte: "slot AAAA-MM-DD HH:MM" / "Agenda pretendida" no stage_note (o JSON público de exibição foi removido).
+   Fonte 1: data/fila_display.json. Fonte 2 (reserva): "slot AAAA-MM-DD HH:MM" / "Agenda pretendida" no stage_note.
    Se o vídeo já tiver linha em hs3d_schedule (ex.: z01 liberado), a agenda real prevalece e não se duplica. */
 function parseSlotNota(t){
   t=String(t||"");
@@ -646,7 +695,7 @@ function dadosHoje(){
   });
 }
 const reguaHTML=(slots,agoraMin,vivo)=>`<div class="regua${vivo?" vivo":""}" aria-hidden="true"><span class="agora" style="--x:${agoraMin/1440}"></span>${
-  slots.filter(s=>!s.semHora).map(s=>`<i class="${s.post||s.its.length||s.fila?"cheio":"vago"}" style="--x:${minutos(s.h)/1440}" title="${esc(s.h)}"></i>`).join("")}<em style="--x:0">0h</em><em style="--x:.25">6h</em><em style="--x:.5">12h</em><em style="--x:.75">18h</em></div>`;
+  slots.filter(s=>!s.semHora).map(s=>`<i class="${s.post?"cheio":s.its.length||s.fila?"previsto":"vago"}" style="--x:${minutos(s.h)/1440}" title="${esc(s.h)}"></i>`).join("")}<em style="--x:0">0h</em><em style="--x:.25">6h</em><em style="--x:.5">12h</em><em style="--x:.75">18h</em></div>`;
 function renderHoje(){
   const box=$("#hoje"), agoraMin=agoraMinSP();
   $("#hojeTitulo").textContent="Hoje, "+new Date().toLocaleDateString("pt-BR",{timeZone:TZ,weekday:"long",day:"2-digit",month:"2-digit"});
@@ -713,7 +762,7 @@ function renderHojeMini(){
     return `<div class="hm-canal ${esc(k)}">
       <div class="hm-topo"><div><h3>${esc(nome)}</h3><small>${meta?`meta: ${meta} por dia${hs.length?" · "+esc(hs.join(", ")):""}`:"sem meta diária"}</small></div>
         <span class="anel-m" role="img" aria-label="${feitos} de ${meta||0} postados hoje"><svg viewBox="0 0 46 46" aria-hidden="true"><circle class="f" cx="23" cy="23" r="18"/><circle class="v" cx="23" cy="23" r="18" data-o="${(ANEL*(1-pct)).toFixed(1)}" style="stroke-dashoffset:${hojeMiniVisto?(ANEL*(1-pct)).toFixed(1):ANEL}"/></svg><b>${feitos}/${meta||"–"}</b></span></div>
-      ${slots.length?`<ol class="hm-slots" tabindex="0" aria-label="Horários de hoje">${linhas}</ol>`:`<p class="vazio-mini"><b>Sem horários na meta</b><button class="link" data-ir="metas">Definir em Metas</button></p>`}
+      ${slots.length?`<ol class="hm-slots">${linhas}</ol>`:`<p class="vazio-mini"><b>Sem horários na meta</b><button class="link" data-ir="metas">Definir em Metas</button></p>`}
       <div class="metas-l">
         <div><span>Semana</span><b>${sem} de ${meta?meta*7:"–"} postados</b><span class="bar" style="--p:${meta?Math.min(1,sem/(meta*7)).toFixed(3):0}"><i></i></span></div>
         <div title="Aprovados por você e ainda não postados. A barra mostra quanto da meta da semana eles cobrem."><span>Fila aprovada</span><b>${fila} vídeo${fila===1?"":"s"}</b><span class="bar" style="--p:${meta?Math.min(1,fila/(meta*7)).toFixed(3):0}"><i></i></span></div>
@@ -798,7 +847,7 @@ function renderCalMini(){
       (it.hora?`<span class="cal-h">${esc(it.hora)}</span>`:"")+chip(videos.find(v=>v.id===it.id)||{title:it.id},it.canal,it.prev?(it.aguarda?"previsto na fila · espera tua aprovação":"na fila · espera pode postar"):it.plats.join(" · "),it.prev?(it.aguarda?"pv":"fl"):"ag")).join(""):ph.length?"":"<em>—</em>"}</span></li>`;
   };
   const nFila=Object.values(porDia).reduce((n,o)=>n+Object.values(o).filter(it=>it.prev&&!it.aguarda).length,0), nAgd=Object.values(porDia).reduce((n,o)=>n+Object.values(o).filter(it=>!it.prev).length,0);
-  box.innerHTML=`<p class="cal-resumo"><span class="ok"><b>${postHoje.length}</b> postado${postHoje.length===1?"":"s"} hoje</span><span><b>${nFila}</b> na fila</span><span><b>${nAgd}</b> agendado${nAgd===1?"":"s"}</span>${pAprovar?`<span><b>${pAprovar}</b> esperando tua aprovação</span>`:""}</p><ol class="cal-lista" tabindex="0" aria-label="Fila de postagem por dia">
+  box.innerHTML=`<p class="cal-resumo"><span class="ok"><b>${postHoje.length}</b> postado${postHoje.length===1?"":"s"} hoje</span><span><b>${nFila}</b> na fila</span><span><b>${nAgd}</b> agendado${nAgd===1?"":"s"}</span>${pAprovar?`<span><b>${pAprovar}</b> esperando tua aprovação</span>`:""}</p><ol class="cal-lista">
     ${prontos.length||pAprovar?`<li class="cal-prontos"><span class="cal-d"><b>Prontos</b><small>sem data</small></span><span class="cal-its">${prontos.length?prontos.map(v=>chip(v,v.channel,"pronto, aprovado","pr")).join(""):"<em>nenhum</em>"}${pAprovar?`<button class="link cal-aprovar" type="button" data-ir="fila">+${pAprovar} esperando tua aprovação</button>`:""}</span></li>`:""}
     ${dias.map(linhaDia).join("")}</ol>
     <p class="cal-leg"><span class="cal-chip pr"><i></i>pronto sem data</span><span class="cal-chip po"><i></i>postado</span><span class="cal-chip fl"><i></i>na fila</span><span class="cal-chip ag"><i></i>agendado</span><span class="cal-chip pv"><i></i>previsto</span>${Object.entries(CANAL).map(([k,n])=>`<span class="cal-chip ${esc(k)}"><i></i>${esc(n)}</span>`).join("")}</p>`;
@@ -843,7 +892,7 @@ function desenharMetas(foco){
         <label class="chave"><input type="checkbox" data-f="ativo" ${m.ativo!==false?"checked":""}><span></span><em>${m.ativo!==false?"Ativa":"Pausada"}</em></label>
       </div>
       <div class="campo"><span>Canal</span>
-        <select data-f="canal" aria-label="Canal">${Object.entries(CANAL).map(([k,n])=>`<option value="${k}" ${!outro&&m.canal===k?"selected":""}>${esc(n)}</option>`).join("")}<option value="_outro" ${outro?"selected":""}>Outro canal / série</option></select>
+        <select data-f="canal">${Object.entries(CANAL).map(([k,n])=>`<option value="${k}" ${!outro&&m.canal===k?"selected":""}>${esc(n)}</option>`).join("")}<option value="_outro" ${outro?"selected":""}>Outro canal / série</option></select>
         <input class="extra" data-f="canal_nome" value="${esc(outro?m.canal_nome:"")}" placeholder="Nome do canal novo" ${outro?"":"hidden"}></div>
       <div class="mc-linha">
         <div class="campo"><span>Vídeos por dia</span>
@@ -968,7 +1017,7 @@ document.addEventListener("change",e=>{
   if(e.target.name==="estiloN") $("#estiloOutro").hidden=e.target.value!=="outro";
 });
 function canalEscolhido(nome,extra){
-  const v=document.querySelector(`input[name=${nome}]:checked`).value;
+  const v=document.querySelector(`input[name=${nome}]:checked`)?.value||"novo";
   if(v!=="novo") return {channel:v,channel_name:CANAL[v]};
   const n=$(extra).value.trim(); return n?{channel:slug(n)||"novo",channel_name:n}:null;
 }
@@ -1001,7 +1050,7 @@ $("#fNova").addEventListener("submit",e=>{
   if(!nome||!prem){msg.className="aviso erro";msg.textContent="Preencha pelo menos o nome e a premissa.";return;}
   const c=canalEscolhido("canalN","#canalNovoN");
   if(!c){msg.className="aviso erro";msg.textContent="Escreva o nome do canal ou série nova.";return;}
-  const est=document.querySelector("input[name=estiloN]:checked").value;
+  const est=document.querySelector("input[name=estiloN]:checked")?.value||"outro";
   const refs=$("#nRefs").value.trim();
   const row={mode:"nova",name:nome,channel:c.channel,channel_name:c.channel_name,
     style:est==="outro"?($("#estiloOutro").value.trim()||"outro"):est,premise:prem,characters:$("#nPers").value.trim()||null,
@@ -1049,6 +1098,7 @@ const CONECTAR={
   youtube:["Em breve","Para conectar de verdade (views por período, retenção) precisa criar um cliente OAuth no Google Cloud com a conta do canal (YouTube Data/Analytics API). Até lá, inscritos e views dos vídeos vêm da página pública, sozinhos."],
   instagram:["Em breve","Precisa a conta ser profissional (Criador ou Empresa), ligada a uma Página do Facebook, e um app na Meta. Até lá, seguidores e posts vêm do perfil público."],
   tiktok:["Manual por enquanto","A API do TikTok exige um app aprovado por eles. Seguidores, curtidas e vídeos vêm do perfil público quando ele responde; views de cada vídeo você informa à mão."]};
+const CONECTAR_PADRAO=["Em breve","Conexão ainda não disponível para esta rede."];  /* P43 */
 let contas=[],contasBanco=[],nums=[],numStatus={},v4=null,numCanal="curioso";
 const fmtN=n=>n==null?"–":Number(n).toLocaleString("pt-BR");
 async function carregarNumeros(){
@@ -1097,7 +1147,7 @@ function numTopoHTML(c){
     const pts=serie(c.channel,pl), st=numStatus[c.id];
     const novo=[f,v,lk,ps].filter(Boolean).sort((a,b)=>new Date(b.captured_at)-new Date(a.captured_at))[0];
     return `      <header><span class="ico ${pl}" aria-hidden="true"></span><b>${PLAT[pl]}</b>${httpsUrl(c.url)?`<a href="${esc(httpsUrl(c.url))}" target="_blank" rel="noopener noreferrer">${esc(c.handle||"abrir")}</a>`:`<span>${esc(c.handle||"")}</span>`}</header>
-      <div class="big"><b data-conta="${f?.followers??""}">${fmtN(f?.followers)}</b><small>${SEGUIDOR[pl]}</small>${delta(pts)}</div>
+      <div class="big"><b data-conta="${f?.followers??""}">${fmtN(f?.followers)}</b><small>${SEGUIDOR[pl]||"seguidores"}</small>${delta(pts)}</div>
       ${spark(pts)}
       <dl class="mets">
         <div><dt>Views</dt><dd>${fmtN(v?.views)}${v?.views_period?`<small>${esc(PERIODO[v.views_period]||v.views_period)}</small>`:""}</dd></div>
@@ -1124,7 +1174,7 @@ function renderNumeros(animar){
   $("#numAviso").hidden=!!v4; $("#numAviso").textContent="Falta rodar o migration_v4.sql no Supabase (projeto hs3d › SQL Editor). Até lá, os números ficam vazios e não dá pra salvar.";
   const cards=contas.filter(c=>c.channel===numCanal);  // canais nunca se misturam
   $("#numCards").innerHTML=cards.length?cards.map(c=>{
-    const pl=c.platform, cn=CONECTAR[pl];
+    const pl=c.platform, cn=CONECTAR[pl]||CONECTAR_PADRAO, sg=SEGUIDOR[pl]||"seguidores";
     return `<article class="num-card ${pl}" data-acc="${esc(c.id)}">
       ${numTopoHTML(c)}
       <div class="num-acoes">
@@ -1133,7 +1183,7 @@ function renderNumeros(animar){
         <button class="mini-btn conectar" type="button" data-nacao="conectar">Conectar conta</button>
       </div>
       <div class="recolhe" data-painel="informar"><div class="recolhe-in" inert><form class="num-form" data-form="${esc(c.id)}">
-        <div class="duas"><label class="campo"><span>${SEGUIDOR[pl][0].toUpperCase()+SEGUIDOR[pl].slice(1)}</span><input name="followers" type="number" inputmode="numeric" min="0"></label>
+        <div class="duas"><label class="campo"><span>${sg[0].toUpperCase()+sg.slice(1)}</span><input name="followers" type="number" inputmode="numeric" min="0"></label>
           <label class="campo"><span>Curtidas</span><input name="likes" type="number" inputmode="numeric" min="0"></label></div>
         <div class="duas"><label class="campo"><span>Views</span><input name="views" type="number" inputmode="numeric" min="0"></label>
           <label class="campo"><span>Período das views</span><select name="views_period"><option value="total">Total</option><option value="28d">Últimos 28 dias</option><option value="7d">Últimos 7 dias</option></select></label></div>
@@ -1246,7 +1296,7 @@ function renderContas(animar){
     </div>
     ${filaPerfilHTML(nomeC)}
     ${fmts.length?`<div class="fmt-lista"><h4>Formatos de ${esc(nomeC)}</h4><ul>${fmts.map(f=>{const st=statsFormato(f).st;
-      return `<li><b>${esc(f.nome)}</b><span class="fst ${st}">${FST[st][0]}</span></li>`;}).join("")}</ul><button class="link" type="button" data-ir="metas">Ver em Metas</button></div>`:""}
+      return `<li><b>${esc(f.nome)}</b><span class="fst ${st}">${(FST[st]||FST.em_teste)[0]}</span></li>`;}).join("")}</ul><button class="link" type="button" data-ir="metas">Ver em Metas</button></div>`:""}
     <div class="novo-canal">
       <span class="mais-ic" aria-hidden="true">+</span>
       <div><b>Criar canal novo</b><span>Abre o “Novo formato › Criar do zero” com “Canal novo”. As contas você cadastra aqui depois.</span></div>
@@ -1330,12 +1380,9 @@ function renderRoteiro(animar){
   const its=itensRoteiro(canal);
   if(!its.length){
     const h=`<p class="vazio-mini rt-vazio"><b>Nenhum roteiro em andamento em ${esc(CANAL[canal]||canal)}</b>Quando o Roteirista começar um episódio, ele aparece aqui.<button class="btn sm fantasma" type="button" data-ir="novo" data-novo="nova">Escrever do zero</button></p>`;
-    if(roteiroVisto!==h){ roteiroVisto=h; rtVistoId=null; box.innerHTML=h; stagger(box); }
-    window.HS3DContinuar?.depoisRoteiro(); return;
+    if(roteiroVisto!==h){ roteiroVisto=h; rtVistoId=null; box.innerHTML=h; stagger(box); } return;
   }
-  /* card-v5: fila sem os postados; eles ficam atrás do chip "Postados" (js/continuar.js) */
-  const itsFila=window.HS3DContinuar?.filtrarFila?window.HS3DContinuar.filtrarFila(its,canal):its;
-  if(!itsFila.find(v=>v.id===rtSel[canal])) rtSel[canal]=(itsFila[0]||its[0]).id;
+  if(!its.find(v=>v.id===rtSel[canal])) rtSel[canal]=its[0].id;
   const it=its.find(v=>v.id===rtSel[canal]), e=etapa(it);
   // não redesenha enquanto você digita (ideia ou comentário de linha)
   const ae=document.activeElement;
@@ -1362,9 +1409,7 @@ function renderRoteiro(animar){
     ?`<button class="btn sm" type="button" disabled title="Falta rodar a migration_v8_roteiro.sql no Supabase. “Aprovar” do vídeo significaria aprovado para postar, por isso aqui fica desligado.">Aprovar roteiro <span class="selo fila">em breve</span></button>`
     :ap&&!ap.mudou?`<button class="btn sm" type="button" id="rtAprovar" disabled>Roteiro aprovado ✓ <span class="selo voce">${esc(fmtData(ap.d.created_at))}</span></button>`
     :`<button class="btn sm" type="button" id="rtAprovar"${doMac?"":` disabled title="Aprovar fica disponível quando o texto do roteiro chegar do Mac."`}>${ap?"Aprovar nova versão do roteiro":"Aprovar roteiro"}</button>`;
-  const chipsHTML=window.HS3DContinuar?.chipsHTML?window.HS3DContinuar.chipsHTML(its,itsFila,it,canal)
-    :(its.length>1?`<div class="chips rt-itens" role="group" aria-label="Episódios com roteiro">${its.map(v=>`<button type="button" data-rt="${esc(v.id)}" aria-pressed="${v.id===it.id}">${esc(v.episode||v.title)}${etapa(v)==="postado"?" · postado":""}</button>`).join("")}</div>`:"");
-  const h=`${chipsHTML}
+  const h=`${its.length>1?`<div class="chips rt-itens" role="group" aria-label="Episódios com roteiro">${its.map(v=>`<button type="button" data-rt="${esc(v.id)}" aria-pressed="${v.id===it.id}">${esc(v.episode||v.title)}${etapa(v)==="postado"?" · postado":""}</button>`).join("")}</div>`:""}
     <div class="rt-cab"><b>${esc(it.title||"Sem título ainda")}</b>${it.episode?`<span>${esc(it.episode)}</span>`:""}<span class="selo ${e==="roteiro"?"voce":"fila"}${postado?" postado":""}">${esc(ETIQ[e]||e)}</span>
       ${ap?`<span class="selo ${ap.mudou?"fila":"voce"}">${ap.mudou?"roteiro mudou depois da aprovação":"roteiro aprovado"}</span>`:""}
       ${it.stage_note?`<p class="rt-nota">${esc(it.stage_note)}</p>`:""}</div>
@@ -1392,9 +1437,8 @@ function renderRoteiro(animar){
       <button class="btn fantasma sm" type="button" data-ir="novo" data-novo="nova">Escrever do zero</button>
       <p class="aviso" id="rtMsg" role="status"></p>
     </div>`;
-  if(h===roteiroVisto){ window.HS3DContinuar?.depoisRoteiro(); return; } const novo=rtVistoId!==it.id; roteiroVisto=h; rtVistoId=it.id;
+  if(h===roteiroVisto) return; const novo=rtVistoId!==it.id; roteiroVisto=h; rtVistoId=it.id;
   box.innerHTML=h; if(animar||novo) stagger(box);
-  window.HS3DContinuar?.depoisRoteiro();
 }
 function erroCanalFk(error){
   const m=String(error?.message||""), c=String(error?.code||"");
@@ -1513,7 +1557,7 @@ function renderFormatos(){
   const fs=listaFormatos();
   $("#faixaV6").hidden=!!v6||!v2;
   if(!fs.length){ box.innerHTML="<p class='nota'>Crie uma meta abaixo para o formato aparecer aqui.</p>"; return; }
-  box.innerHTML=fs.map(f=>{const s=statsFormato(f), [nome,sub]=FST[s.st];
+  box.innerHTML=fs.map(f=>{const s=statsFormato(f), [nome,sub]=FST[s.st]||FST.em_teste;
     const pct=Math.min(1,s.n/s.min), anel=2*Math.PI*26;
     const dots=Array.from({length:s.min},(_,i)=>{const r=s.rev[i]; return `<i class="${r?r.d.decision:""}" title="${r?esc(r.v.title)+": "+esc(DEC[r.d.decision]||r.d.decision):"ainda não revisado"}"></i>`;}).join("");
     const pode=!!v6;
@@ -1611,13 +1655,5 @@ document.addEventListener("submit",async e=>{
   if(f.id==="fCanalNovo") f.reset();
   assinaturaCanais=""; await carregarTudo(); renderCanais();
 });
-
-
-/* card-v5: ponte só-leitura para o card "Continuar produção" (js/continuar.js). Não muda nada do resto do painel. */
-window.HS3DPainel={
-  sb, cfg, get canal(){return canal;}, get videos(){return videos;}, get decisoes(){return decisoes;}, get agenda(){return agenda;},
-  get canais(){return canais;}, CANAL, PLAT, ETIQ, etapa, TZ, hojeSP, diaSP, esc, toast, urlPoster, carregarTudo,
-  rerenderRoteiro(){ roteiroVisto=""; renderRoteiro(false); }, faltaTabela, itensRoteiro
-};
 
 })();
