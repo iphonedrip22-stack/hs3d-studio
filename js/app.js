@@ -343,7 +343,7 @@ $("#salvarAgenda").addEventListener("click",async e=>{
   if(up.length){const r=await sb.from("hs3d_schedule").upsert(up,{onConflict:"video_id,platform"}); erro=r.error;}
   if(!erro&&del.length){const r=await sb.from("hs3d_schedule").delete().in("id",del); erro=r.error;}
   btn.disabled=false; btn.classList.remove("carregando");
-  if(erro){msg.className="aviso erro";msg.textContent="Não consegui salvar: "+erro.message;return;}
+  if(erro){msg.className="aviso erro";msg.textContent=erroCanalFk(erro)||("Não consegui salvar: "+erro.message);return;}
   pulso(btn); toast(up.length?"Horários salvos. O Mac leva pro AGENDA.md em até 2 min.":"Horários removidos.");
   ultimoAgenda=null; await carregarTudo();
 });
@@ -390,6 +390,8 @@ async function decidir(decisao,btn){
   const {error}=await sb.from("hs3d_decisions").insert({video_id:it.id,channel:it.channel,decision:decisao,comment:decisao==="aprovado"?null:c});
   btn.classList.remove("carregando");
   if(error){
+    const canalFk=erroCanalFk(error);
+    if(canalFk){aviso(canalFk,true);bs.forEach(b=>b.disabled=false);return;}
     const semV3=decisao==="ajuste"&&/check constraint|violates|decision/i.test(error.message);
     aviso(semV3?"“Pedir ajuste” liga depois do migration_v3.sql no Supabase (projeto hs3d › SQL Editor).":"Não consegui registrar: "+error.message,true);
     bs.forEach(b=>b.disabled=false); return;}
@@ -1394,9 +1396,17 @@ function renderRoteiro(animar){
   box.innerHTML=h; if(animar||novo) stagger(box);
   window.HS3DContinuar?.depoisRoteiro();
 }
+function erroCanalFk(error){
+  const m=String(error?.message||""), c=String(error?.code||"");
+  if(c==="23503"||/_channel_fk/i.test(m))
+    return "Esse canal não está cadastrado em Canais (aba Metas › Canais). Cadastre o canal e tente de novo.";
+  return null;
+}
 function erroV8(error){
-  const m=String(error?.message||"");
-  if(/check constraint|23514|hs3d_dec_decision_check|hs3d_script_comments|does not exist|schema cache/i.test(m+" "+(error?.code||"")))
+  const m=String(error?.message||""), c=String(error?.code||"");
+  const canal=erroCanalFk(error);
+  if(canal) return canal;
+  if(/check constraint|23514|hs3d_dec_decision_check|hs3d_script_comments|does not exist|schema cache/i.test(m+" "+c))
     return "O banco ainda não tem a parte nova do Roteiro (falta rodar a migration_v8_roteiro.sql).";
   return m;
 }
