@@ -961,3 +961,49 @@ a.h{text-decoration:none;border-bottom:1px dotted var(--borda-forte);justify-sel
 .cal-resumo{display:flex;flex-wrap:wrap;gap:6px 12px;margin:0 0 6px;font-size:12px;color:var(--fosco)}
 .cal-resumo b{color:var(--luz);font-variant-numeric:tabular-nums}
 .cal-resumo .ok b{color:var(--ok)}
+
+/* ================= P45: código de 6 dígitos (MFA/TOTP) ================= */
+.mfa-tit{font:700 30px/1.05 var(--disp);margin:18px 0 8px;letter-spacing:.01em}
+.login .mfa-cartao{position:relative;width:100%;max-width:420px;padding:var(--s-6) var(--s-5);border:1px solid var(--borda);border-radius:var(--r-3);background:rgba(36,20,26,.72);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:var(--e-2);animation:entra var(--d-slow) var(--ease) both}
+.mfa-ativar .mfa-cartao p{color:var(--fosco)}
+ol.mfa-passos{display:block;margin:10px 0 4px;padding-left:22px;list-style:decimal outside;color:var(--fosco);font-size:15px}
+ol.mfa-passos li{display:list-item;margin-top:6px}
+ol.mfa-passos li::marker{color:var(--tung);font-weight:700}
+.mfa-qr{display:grid;place-items:center;margin:16px auto 8px;width:212px;height:212px;padding:10px;border-radius:var(--r-2);background:#fff}
+.mfa-qr img{width:100%;height:100%;display:block}
+.mfa-manual{margin-top:8px;font-size:14px;color:var(--fosco)}
+.mfa-manual summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--tung)}
+.mfa-segredo{display:block;margin-top:6px;padding:10px 12px;border:1px dashed var(--borda-forte);border-radius:var(--r-2);background:var(--sup-1);color:var(--luz);font:600 16px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.08em;overflow-wrap:anywhere;user-select:all}
+.mfa-codigo{font:600 26px/1 ui-monospace,SFMono-Regular,Menlo,monospace!important;letter-spacing:.35em;text-align:center}
+.mfa-acoes{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.mfa-acoes .btn{flex:1 1 160px;margin-top:0}
+.login .mfa-acoes .btn{margin-top:0}
+.mfa-voltar{display:inline-flex;align-items:center;min-height:44px;margin-top:10px}
+.conta-wrap{position:relative;flex:none}
+.conta-menu{position:absolute;z-index:calc(var(--z-rail) + 2);top:calc(100% + 6px);right:0;min-width:230px;padding:6px;border:1px solid var(--borda-forte);border-radius:var(--r-2);background:var(--sup-2);box-shadow:var(--e-2);animation:entra var(--d-med) var(--ease) both}
+.conta-menu button{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 12px;border:0;border-radius:var(--r-1);background:none;color:var(--luz);font-size:var(--t-md);text-align:left;white-space:nowrap}
+.conta-menu button:hover,.conta-menu button:focus-visible{background:var(--sup-3)}
+.conta-menu svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.conta-card{margin-top:18px;border:1px solid var(--borda);border-radius:var(--r-3);padding:18px;display:grid;gap:12px;background:var(--sup-1);max-width:560px}
+.conta-status{display:flex;align-items:center;gap:10px;font-size:18px}
+.conta-status .pt{width:12px;height:12px;border-radius:50%;background:var(--apagado);flex:none}
+.conta-status.ativo .pt{background:var(--ok);box-shadow:0 0 0 3px rgba(165,214,160,.25)}
+.conta-card .mfa-acoes{margin-top:4px}
+.conta-card .btn.sm{flex:0 1 auto}
+/* P45: em telas baixas a tela de ativar rola em vez de cortar os botões */
+.login.mfa-ativar{overflow-y:auto;align-items:start}
+.login.mfa-ativar .mfa-cartao{margin:auto}
+.login.mfa-ativar .marca.grande{font-size:44px}
+@media(min-width:1000px){.login.mfa-ativar .marca.grande{font-size:52px}}
+/* P45: o formulário do código dentro do cartão não ganha outra moldura; tela mais compacta para caber os botões */
+.mfa-cartao form,.conta-card form{padding:0;border:0;background:none;box-shadow:none;animation:none;-webkit-backdrop-filter:none;backdrop-filter:none;max-width:none}
+.login.mfa-ativar{padding:16px}
+.login.mfa-ativar .mfa-cartao{padding:var(--s-5) var(--s-5) var(--s-4)}
+.login.mfa-ativar .marca.grande{font-size:34px}
+@media(min-width:1000px){.login.mfa-ativar .marca.grande{font-size:38px}}
+.mfa-ativar .mfa-tit{margin:10px 0 4px;font-size:26px}
+.mfa-ativar .mfa-qr{width:176px;height:176px;margin:10px auto 4px}
+.mfa-ativar .campo{margin-top:12px}
+.mfa-ativar .mfa-acoes{margin-top:14px}
+.mfa-ativar .mfa-manual summary{min-height:40px}
+.mfa-acoes .btn{white-space:nowrap}

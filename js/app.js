@@ -57,8 +57,6 @@ function falhaServico(err){
   return /\b402\b|payment required|failed to fetch|fetch failed|networkerror|network request failed|load failed|timed? ?out|timeout/i.test(String(err.message||err));
 }
 let servicoFora=false, checagemPronta=false;
-function mostrarLogin(){ if(servicoFora) return mostrarServicoIndisponivel(); $("#app").hidden=true; $("#tela-servico").classList.remove("on"); $("#tela-login").classList.add("on"); }
-function mostrarServicoIndisponivel(){ servicoFora=true; $("#app").hidden=true; $("#tela-login").classList.remove("on"); $("#tela-servico").classList.add("on"); }
 async function checarServico(){
   try{
     const r=await sb.from("hs3d_videos").select("id").limit(1);
@@ -66,6 +64,102 @@ async function checarServico(){
     return true;
   }catch(e){ mostrarServicoIndisponivel(); return false; }
 }
+/* ---------- P45: código de 6 dígitos (MFA/TOTP do Supabase) ----------
+   (1) Login: depois da senha, se a conta já tem um código ativado e a sessão ainda está em aal1
+       (getAuthenticatorAssuranceLevel: currentLevel=aal1, nextLevel=aal2), pede o código
+       (challenge + verify) e só então abre o painel. Vale também para quem recarrega a página.
+   (2) Primeira vez sem código: logo depois do login aparece "Ativar código de 6 dígitos"
+       (enroll -> QR code + chave -> código -> challenge + verify). Dá pra adiar com "Agora não".
+   (3) Depois: menu "Conta" no topo > "Código de 6 dígitos" (tela-conta): ver o status, ativar, trocar ou remover.
+   Nada do código nem do segredo do QR é guardado (nem localStorage, nem log). */
+const MFA_ADIADO="hs3d-mfa-adiado";
+function mfaAdiado(){ try{ return localStorage.getItem(MFA_ADIADO)==="1"; }catch(e){ return false; } }
+function marcarMfaAdiado(v){ try{ v?localStorage.setItem(MFA_ADIADO,"1"):localStorage.removeItem(MFA_ADIADO); }catch(e){} }
+/* regra pura (testada em tests/p45_mfa.test.mjs) */
+function decidirEntradaMfa(aal,adiado){
+  const atual=aal&&aal.currentLevel, prox=aal&&aal.nextLevel;
+  if(prox==="aal2"&&atual!=="aal2") return "codigo";
+  if(prox!=="aal2"&&!adiado) return "ativar";
+  return "app";
+}
+const soDigitos=v=>String(v||"").replace(/\D/g,"").slice(0,6);
+/* o supabase-js devolve o QR como "data:image/svg+xml;utf-8,<svg…>"; codifica o SVG para o <img> */
+function qrParaImg(qr){
+  const s=String(qr||""), m=s.match(/^data:image\/svg\+xml[^,]*,/i);
+  if(m){ const corpo=s.slice(m[0].length); let svg=corpo; try{ svg=decodeURIComponent(corpo); }catch(e){}
+    return "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg); }
+  if(/^\s*<svg/i.test(s)) return "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(s);
+  return /^data:image\/(png|jpeg|gif|webp);base64,/i.test(s)?s:"";
+}
+function erroMfa(err,padrao){
+  const m=String(err&&(err.message||err.msg)||err||"");
+  if(/invalid.*code|code.*invalid|mfa_verification_failed|expired/i.test(m)) return "Código errado ou vencido. Confira o app autenticador e tente de novo.";
+  if(/aal2 required|insufficient.*aal/i.test(m)) return "Para isso, saia e entre de novo digitando o código de 6 dígitos.";
+  if(/too many|rate limit|429/i.test(m)) return "Muitas tentativas. Espere um pouco e tente de novo.";
+  if(/disabled|not enabled/i.test(m)) return "O código de 6 dígitos não está ligado no projeto Supabase.";
+  return padrao+(m?" ("+m+")":"");
+}
+async function fatoresMfa(){
+  const r=await sb.auth.mfa.listFactors();
+  if(r.error) throw r.error;
+  const d=r.data||{}, totp=d.totp||[];
+  const pendentes=(d.all||[]).filter(f=>f.factor_type==="totp"&&f.status!=="verified");
+  return {verificado:totp.find(f=>f.status==="verified")||null, pendentes};
+}
+async function limparPendentes(lista){ for(const f of lista||[]){ try{ await sb.auth.mfa.unenroll({factorId:f.id}); }catch(e){} } }
+/* challenge + verify (o código vale ~30 s) */
+async function conferirCodigo(factorId,codigo){
+  const c=await sb.auth.mfa.challenge({factorId});
+  if(c.error) return c.error;
+  const v=await sb.auth.mfa.verify({factorId,challengeId:c.data.id,code:codigo});
+  return v.error||null;
+}
+let mfaEnroll=null; /* {id, qr, secret, trocaDe} do cadastro em andamento; só em memória */
+const PORTAS=["#tela-login","#tela-servico","#tela-mfa-codigo","#tela-mfa-ativar"];
+function mostrarPorta(id){
+  PORTAS.forEach(s=>{ const el=$(s); if(el) el.classList.remove("on"); });
+  $("#app").hidden=true; if(id) $(id).classList.add("on");
+}
+function mostrarLogin(){ if(servicoFora) return mostrarServicoIndisponivel(); mostrarPorta("#tela-login"); }
+function mostrarServicoIndisponivel(){ servicoFora=true; mostrarPorta("#tela-servico"); }
+function mostrarCodigoLogin(){
+  servicoFora=false; mostrarPorta("#tela-mfa-codigo");
+  const i=$("#mfaCodigo"); i.value=""; $("#mfaCodigoMsg").textContent=""; setTimeout(()=>i.focus(),0);
+}
+function mostrarAtivarPrimeiraVez(){ servicoFora=false; mostrarPorta("#tela-mfa-ativar"); iniciarEnroll(null,false); }
+function mostrarApp(session){
+  servicoFora=false; sessaoVista=true;
+  PORTAS.forEach(s=>{ const el=$(s); if(el) el.classList.remove("on"); });
+  $("#app").hidden=false;
+  $("#quem").textContent=session?.user?.email||"";
+  carregarTudo(); carregarNumeros(); ligarRealtime();
+}
+/* decide o que mostrar para uma sessão: painel, código do login ou ativar (primeira vez) */
+let decisaoSeq=0;
+async function decidirEntrada(session){
+  if(mfaEtapa==="codigo") return;          /* esperando o código: não abre o painel por causa de outro evento */
+  if(sessaoVista&&mfaEtapa==="app") return; /* painel já aberto */
+  const meu=++decisaoSeq;
+  let passo="app";
+  try{
+    const r=await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+    if(r.error) throw r.error;
+    passo=decidirEntradaMfa(r.data,mfaAdiado());
+  }catch(e){
+    if(meu!==decisaoSeq) return;
+    /* sem conseguir conferir: se for serviço fora, mostra o aviso; senão não arrisca abrir o painel sem o código */
+    if(falhaServico(e)) return mostrarServicoIndisponivel();
+    mostrarPorta("#tela-login"); const msg=$("#loginMsg"); msg.className="aviso erro";
+    msg.textContent="Não consegui conferir o código de 6 dígitos. Tente entrar de novo."; return;
+  }
+  if(meu!==decisaoSeq) return;
+  if(passo==="ativar"&&mfaEtapa==="ativar") return; /* já está na tela de ativar: não gera outro QR */
+  mfaEtapa=passo;
+  if(passo==="codigo") return mostrarCodigoLogin();
+  if(passo==="ativar") return mostrarAtivarPrimeiraVez();
+  mostrarApp(session);
+}
+let mfaEtapa=null;
 async function tentarDeNovo(){
   const ok=await checarServico();
   if(!ok) return;
@@ -75,15 +169,9 @@ async function tentarDeNovo(){
   try{
     const {data,error}=await sb.auth.getSession();
     if(error&&falhaServico(error)) mostrarServicoIndisponivel();
-    else if(data.session){ sessaoVista=true; mostrarApp(data.session); }
+    else if(data.session){ await decidirEntrada(data.session); }
     else mostrarLogin();
   }catch(e){ falhaServico(e)?mostrarServicoIndisponivel():mostrarLogin(); }
-}
-function mostrarApp(session){
-  servicoFora=false;
-  $("#tela-login").classList.remove("on"); $("#tela-servico").classList.remove("on"); $("#app").hidden=false;
-  $("#quem").textContent=session?.user?.email||"";
-  carregarTudo(); carregarNumeros(); ligarRealtime();
 }
 $("#verSenha").addEventListener("change",e=>{$("#senha").type=e.target.checked?"text":"password";});
 $("#fLogin").addEventListener("submit",async e=>{
@@ -99,9 +187,15 @@ $("#fLogin").addEventListener("submit",async e=>{
   if(error){msg.className="aviso erro";msg.textContent=/invalid/i.test(error.message)?"E-mail ou senha incorretos.":"Não consegui entrar: "+error.message;}
   else {msg.textContent="";$("#senha").value="";}
 });
-$("#btnSair").addEventListener("click",()=>sb.auth.signOut());
+async function sair(){ mfaEtapa=null; mfaEnroll=null; decisaoSeq++; try{ await sb.auth.signOut(); }catch(e){} sessaoVista=false; mostrarLogin(); }
+$("#btnSair").addEventListener("click",sair);
+$("#contaSair").addEventListener("click",sair);
+$("#mfaCodigoSair").addEventListener("click",sair);
 let sessaoVista=false;
-sb.auth.onAuthStateChange((_ev,session)=>{ if(session){ if(!sessaoVista){sessaoVista=true;mostrarApp(session);} } else {sessaoVista=false; if(checagemPronta) mostrarLogin();} });
+sb.auth.onAuthStateChange((ev,session)=>{
+  if(ev==="SIGNED_OUT"||!session){ sessaoVista=false; mfaEtapa=null; mfaEnroll=null; decisaoSeq++; if(checagemPronta) mostrarLogin(); return; }
+  decidirEntrada(session);
+});
 $("#tentarDeNovo").addEventListener("click",tentarDeNovo);
 (async function iniciarPainel(){
   const ok=await checarServico();
@@ -110,18 +204,193 @@ $("#tentarDeNovo").addEventListener("click",tentarDeNovo);
   try{
     const {data,error}=await sb.auth.getSession();
     if(error&&falhaServico(error)){ mostrarServicoIndisponivel(); return; }
-    if(data.session){ if(!sessaoVista){sessaoVista=true;mostrarApp(data.session);} } else mostrarLogin();
+    if(data.session) await decidirEntrada(data.session); else mostrarLogin();
   }catch(e){ falhaServico(e)?mostrarServicoIndisponivel():mostrarLogin(); }
 })();
+
+/* --- código no login --- */
+$("#mfaCodigo").addEventListener("input",e=>{ e.target.value=soDigitos(e.target.value); });
+$("#fMfaCodigo").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const codigo=soDigitos($("#mfaCodigo").value), msg=$("#mfaCodigoMsg"), btn=$("#btnMfaCodigo");
+  msg.className="aviso";
+  if(codigo.length!==6){ msg.className="aviso erro"; msg.textContent="Digite os 6 números do app autenticador."; return; }
+  btn.disabled=true; btn.classList.add("carregando"); msg.textContent="Conferindo…";
+  try{
+    const {verificado}=await fatoresMfa();
+    if(!verificado){ mfaEtapa=null; const s=(await sb.auth.getSession()).data.session; return decidirEntrada(s); }
+    const err=await conferirCodigo(verificado.id,codigo);
+    if(err){
+      if(falhaServico(err)){ mostrarServicoIndisponivel(); return; }
+      msg.className="aviso erro"; msg.textContent=erroMfa(err,"Não consegui conferir o código."); $("#mfaCodigo").select(); return;
+    }
+    $("#mfaCodigo").value=""; msg.textContent="";
+    mfaEtapa=null;
+    const s=(await sb.auth.getSession()).data.session;
+    await decidirEntrada(s);
+  }catch(x){
+    if(falhaServico(x)){ mostrarServicoIndisponivel(); return; }
+    msg.className="aviso erro"; msg.textContent=erroMfa(x,"Não consegui conferir o código.");
+  }finally{ btn.disabled=false; btn.classList.remove("carregando"); }
+});
+
+/* --- ativar / trocar (QR code) --- */
+function htmlEnroll(troca){
+  return `<ol class="mfa-passos">
+      <li>Abra o app autenticador no celular (Google Authenticator, Microsoft Authenticator, 1Password…).</li>
+      <li>Escaneie o QR code abaixo.</li>
+      <li>Digite aqui o código de 6 dígitos que aparecer no app.</li>
+    </ol>
+    <div class="mfa-qr"><img id="mfaQr" alt="QR code para o app autenticador"></div>
+    <details class="mfa-manual"><summary>Não consegue escanear? Digite a chave à mão</summary>
+      <code class="mfa-segredo" id="mfaSegredo"></code></details>
+    <form id="fMfaAtivar" novalidate>
+      <label class="campo"><span>Código de 6 dígitos do app</span><input id="mfaAtivarCodigo" class="mfa-codigo" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="7" required></label>
+      <div class="mfa-acoes">
+        <button class="btn" type="submit">Confirmar e ativar</button>
+        <button class="btn fantasma" type="button" id="mfaAdiar">${troca?"Cancelar troca":"Agora não"}</button>
+      </div>
+      <p class="aviso" id="mfaAtivarMsg" role="status"></p>
+    </form>`;
+}
+/* alvo: "primeira" = tela cheia depois do login; "conta" = dentro de Conta › Código de 6 dígitos */
+let mfaAlvo="primeira";
+async function iniciarEnroll(trocaDe,naConta){
+  mfaAlvo=naConta?"conta":"primeira";
+  const box=naConta?$("#contaMfaBox"):$("#mfaAtivarConteudo");
+  if(!naConta) $("#mfaAtivarTit").textContent=trocaDe?"Trocar código de 6 dígitos":"Ativar código de 6 dígitos";
+  box.innerHTML=`<p class="nota">Preparando o QR code…</p>`;
+  try{
+    const f=await fatoresMfa();
+    await limparPendentes(f.pendentes.filter(x=>!mfaEnroll||x.id!==mfaEnroll.id));
+    const r=await sb.auth.mfa.enroll({factorType:"totp",friendlyName:"Estúdio HS 3D "+new Date().toISOString().slice(0,16).replace("T"," ")});
+    if(r.error) throw r.error;
+    const t=r.data.totp||{};
+    mfaEnroll={id:r.data.id, qr:qrParaImg(t.qr_code), secret:t.secret||"", trocaDe:trocaDe||null};
+    box.innerHTML=(naConta?`<h2 class="sub2">${trocaDe?"Trocar o código":"Ativar o código"}</h2>`:"")+htmlEnroll(!!trocaDe);
+    const img=box.querySelector("#mfaQr"); if(mfaEnroll.qr) img.src=mfaEnroll.qr; else img.parentElement.hidden=true;
+    box.querySelector("#mfaSegredo").textContent=mfaEnroll.secret;
+  }catch(e){
+    if(falhaServico(e)) return mostrarServicoIndisponivel();
+    box.innerHTML=`<p class="aviso erro" role="alert">${esc(erroMfa(e,"Não consegui preparar o QR code."))}</p>
+      <div class="mfa-acoes"><button class="btn fantasma" type="button" id="mfaAdiar">${naConta?"Voltar":"Agora não"}</button></div>`;
+  }
+}
+async function cancelarEnroll(){
+  const pend=mfaEnroll; mfaEnroll=null;
+  if(pend){ try{ await sb.auth.mfa.unenroll({factorId:pend.id}); }catch(e){} }
+  if(mfaAlvo==="conta"){ renderConta(); return; }
+  marcarMfaAdiado(true);
+  const s=(await sb.auth.getSession()).data.session;
+  mfaEtapa=null; if(s){ mfaEtapa="app"; mostrarApp(s); } else mostrarLogin();
+}
+async function confirmarEnroll(form){
+  const inp=form.querySelector("#mfaAtivarCodigo"), msg=form.querySelector("#mfaAtivarMsg"), btn=form.querySelector("[type=submit]");
+  const codigo=soDigitos(inp.value); msg.className="aviso";
+  if(!mfaEnroll){ msg.className="aviso erro"; msg.textContent="O QR code ainda não está pronto."; return; }
+  if(codigo.length!==6){ msg.className="aviso erro"; msg.textContent="Digite os 6 números do app autenticador."; return; }
+  btn.disabled=true; btn.classList.add("carregando"); msg.textContent="Conferindo…";
+  try{
+    const err=await conferirCodigo(mfaEnroll.id,codigo);
+    if(err){
+      if(falhaServico(err)) return mostrarServicoIndisponivel();
+      msg.className="aviso erro"; msg.textContent=erroMfa(err,"Não consegui conferir o código."); inp.select(); return;
+    }
+    const trocaDe=mfaEnroll.trocaDe, alvo=mfaAlvo; mfaEnroll=null; inp.value="";
+    marcarMfaAdiado(false);
+    if(trocaDe){
+      const u=await sb.auth.mfa.unenroll({factorId:trocaDe});
+      if(u.error) toast("O código novo foi ativado, mas não consegui remover o antigo: "+u.error.message,true);
+    }
+    toast(trocaDe?"Código trocado. Use o novo no próximo login.":"Código de 6 dígitos ativado. No próximo login o painel vai pedir o código.");
+    if(alvo==="conta"){ renderConta(); return; }
+    const s=(await sb.auth.getSession()).data.session;
+    mfaEtapa="app"; if(s) mostrarApp(s); else mostrarLogin();
+  }catch(x){
+    if(falhaServico(x)) return mostrarServicoIndisponivel();
+    msg.className="aviso erro"; msg.textContent=erroMfa(x,"Não consegui conferir o código.");
+  }finally{ btn.disabled=false; btn.classList.remove("carregando"); }
+}
+document.addEventListener("submit",e=>{ if(e.target&&e.target.id==="fMfaAtivar"){ e.preventDefault(); confirmarEnroll(e.target); } });
+document.addEventListener("input",e=>{ if(e.target&&e.target.id==="mfaAtivarCodigo") e.target.value=soDigitos(e.target.value); });
+document.addEventListener("click",e=>{ if(e.target.closest("#mfaAdiar")) cancelarEnroll(); });
+
+/* --- Conta › Código de 6 dígitos --- */
+let contaRemoverPede=false;
+async function renderConta(){
+  const box=$("#contaMfaBox"); contaRemoverPede=false;
+  box.innerHTML=`<p class="nota">Conferindo…</p>`;
+  let f;
+  try{ f=await fatoresMfa(); }
+  catch(e){
+    if(falhaServico(e)) return mostrarServicoIndisponivel();
+    box.innerHTML=`<p class="aviso erro">${esc(erroMfa(e,"Não consegui ver o status do código."))}</p><div class="mfa-acoes"><button class="btn sm fantasma" type="button" data-conta="atualizar">Tentar de novo</button></div>`;
+    return;
+  }
+  if(f.verificado){
+    const desde=f.verificado.updated_at||f.verificado.created_at;
+    box.innerHTML=`<p class="conta-status ativo"><i class="pt" aria-hidden="true"></i><b>Ativado</b></p>
+      <p class="nota">No login, depois da senha, o painel pede o código de 6 dígitos do app autenticador.${desde?" Ativado em "+esc(fmtData(desde))+".":""}</p>
+      <div class="mfa-acoes">
+        <button class="btn sm meio" type="button" data-conta="trocar">Trocar código</button>
+        <button class="btn sm nao" type="button" data-conta="remover">Remover código</button>
+      </div><div id="contaConfirma"></div>`;
+    box.dataset.fator=f.verificado.id;
+  }else{
+    delete box.dataset.fator;
+    box.innerHTML=`<p class="conta-status"><i class="pt" aria-hidden="true"></i><b>Não ativado</b></p>
+      <p class="nota">Hoje o painel entra só com e-mail e senha. Ative o código para ter a segunda trava.</p>
+      <div class="mfa-acoes"><button class="btn sm" type="button" data-conta="ativar">Ativar código de 6 dígitos</button></div>`;
+  }
+}
+async function removerFator(){
+  const box=$("#contaMfaBox"), id=box.dataset.fator; if(!id) return;
+  try{
+    const u=await sb.auth.mfa.unenroll({factorId:id});
+    if(u.error) throw u.error;
+    marcarMfaAdiado(true); /* não mostrar a tela de ativar sozinha logo depois de remover */
+    toast("Código de 6 dígitos removido. O login volta a ser só com e-mail e senha.");
+    renderConta();
+  }catch(e){
+    if(falhaServico(e)) return mostrarServicoIndisponivel();
+    toast(erroMfa(e,"Não consegui remover o código."),true);
+  }
+}
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-conta]"); if(!b) return;
+  const a=b.dataset.conta, box=$("#contaMfaBox");
+  if(a==="ativar") return iniciarEnroll(null,true);
+  if(a==="trocar") return iniciarEnroll(box.dataset.fator||null,true);
+  if(a==="atualizar") return renderConta();
+  if(a==="remover"){
+    $("#contaConfirma").innerHTML=`<p class="aviso">Remover o código? O login volta a ser só com e-mail e senha.</p>
+      <div class="mfa-acoes"><button class="btn sm nao" type="button" data-conta="remover-sim">Sim, remover</button><button class="btn sm fantasma" type="button" data-conta="remover-nao">Cancelar</button></div>`;
+    return;
+  }
+  if(a==="remover-sim") return removerFator();
+  if(a==="remover-nao"){ $("#contaConfirma").innerHTML=""; }
+});
+
+/* menu Conta (topo) */
+function fecharConta(foco){
+  const m=$("#contaMenu"); if(m.hidden) return;
+  m.hidden=true; $("#btnConta").setAttribute("aria-expanded","false"); if(foco) $("#btnConta").focus();
+}
+$("#btnConta").addEventListener("click",()=>{
+  const m=$("#contaMenu"); if(!m.hidden) return fecharConta(true);
+  m.hidden=false; $("#btnConta").setAttribute("aria-expanded","true"); m.querySelector("[role=menuitem]").focus();
+});
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#contaMenu").hidden){ e.preventDefault(); fecharConta(true); } });
+document.addEventListener("click",e=>{ if(!e.target.closest("#contaMenu,#btnConta")) fecharConta(); if(e.target.closest("#contaMenu [data-ir]")) fecharConta(); });
 
 /* ---------- navegação ---------- */
 function ir(t){
   telaAtual=t; fecharMenu();
-  $$(".tela").forEach(s=>{ if(s.id!=="tela-login"&&s.id!=="tela-servico") s.classList.toggle("on",s.id==="tela-"+t); });
+  $$(".tela").forEach(s=>{ if(s.id!=="tela-login"&&s.id!=="tela-servico"&&s.id!=="tela-mfa-codigo"&&s.id!=="tela-mfa-ativar") s.classList.toggle("on",s.id==="tela-"+t); });
   marcaRail();
   if(t!=="fila"){const v=$("#video"); if(!v.paused) v.pause();}
   scrollTo({top:0,behavior:reduz.matches?"auto":"smooth"});
-  if(t==="metas") renderMetas(); if(t==="diario") carregarDiario(); if(t==="novo") carregarPedidos(); if(t==="hoje") renderHoje(); if(t==="numeros") carregarNumeros(); if(t==="canais") renderCanais();
+  if(t==="conta") renderConta(); if(t==="metas") renderMetas(); if(t==="diario") carregarDiario(); if(t==="novo") carregarPedidos(); if(t==="hoje") renderHoje(); if(t==="numeros") carregarNumeros(); if(t==="canais") renderCanais();
   if(t==="fila"){ renderHojeMini(); renderNumerosMini(false); }
 }
 /* rail: ícone ativo; os dois atalhos de "Novo" acendem conforme o modo aberto */

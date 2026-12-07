@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#170f12">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Estúdio HS3D">
-<link rel="stylesheet" href="css/app.css?v=23">
+<link rel="stylesheet" href="css/app.css?v=24">
 </head>
 <body>
 <noscript><p class="boot">Ative o JavaScript para entrar no Estúdio HS3D.</p></noscript>
@@ -40,6 +40,29 @@
   </form>
 </section>
 
+
+<!-- P45: CÓDIGO DE 6 DÍGITOS NO LOGIN (quem já ativou o MFA) -->
+<section class="tela login" id="tela-mfa-codigo">
+  <form id="fMfaCodigo" novalidate>
+    <b class="marca grande">Estúdio<br>HS 3D</b>
+    <h1 class="mfa-tit">Digite o código de 6 dígitos</h1>
+    <p>Abra o app autenticador no celular e digite aqui o código de 6 dígitos do Estúdio HS 3D.</p>
+    <label class="campo"><span>Código de 6 dígitos</span><input id="mfaCodigo" class="mfa-codigo" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="7" required></label>
+    <button class="btn" id="btnMfaCodigo" type="submit">Confirmar código</button>
+    <p class="aviso" id="mfaCodigoMsg" role="status"></p>
+    <button class="link mfa-voltar" id="mfaCodigoSair" type="button">Entrar com outra conta</button>
+  </form>
+</section>
+
+<!-- P45: ATIVAR O CÓDIGO, logo depois do login na primeira vez (dá pra adiar com "Agora não") -->
+<section class="tela login mfa-ativar" id="tela-mfa-ativar">
+  <div class="mfa-cartao">
+    <b class="marca grande">Estúdio<br>HS 3D</b>
+    <h1 class="mfa-tit" id="mfaAtivarTit">Ativar código de 6 dígitos</h1>
+    <div id="mfaAtivarConteudo"></div>
+  </div>
+</section>
+
 <!-- APP -->
 <div id="app" hidden>
   <nav class="rail" id="rail" aria-label="Seções e criar">
@@ -59,6 +82,13 @@
   <header class="topo">
     <b class="marca">Estúdio HS 3D</b>
     <span class="quem" id="quem"></span>
+    <div class="conta-wrap">
+      <button class="sair" id="btnConta" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="contaMenu">Conta</button>
+      <div class="conta-menu" id="contaMenu" role="menu" aria-label="Conta" hidden>
+        <button type="button" role="menuitem" data-ir="conta"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Código de 6 dígitos</button>
+        <button type="button" role="menuitem" id="contaSair"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Sair</button>
+      </div>
+    </div>
     <button class="sair" id="btnSair" type="button">Sair</button>
   </header>
   <p class="faixa" id="faixaV2" hidden></p>
@@ -332,6 +362,16 @@
     </div>
   </section>
 
+
+  <!-- P45: CONTA › CÓDIGO DE 6 DÍGITOS (ver o status, ativar, trocar ou remover) -->
+  <section class="tela" id="tela-conta">
+    <div class="pagina">
+      <h1>Código de 6 dígitos</h1>
+      <p class="lead">Uma segunda trava no login: além da senha, o painel pede o código de 6 dígitos do app autenticador do seu celular.</p>
+      <div class="conta-card" id="contaMfaBox"></div>
+    </div>
+  </section>
+
   <aside class="regras-plat" aria-labelledby="tRegrasPlat">
     <div class="regras-in">
       <h2 id="tRegrasPlat">Regras da plataforma</h2>
@@ -344,6 +384,6 @@
 
 <script src="js/supabase.umd.js" integrity="sha256-Qdi7c0qBLEG4dqVb60EP6Be185EO/6LAyuUZnv3R5HQ=" crossorigin="anonymous"></script>
 <script src="js/config.js?v=9"></script>
-<script src="js/app.js?v=23"></script>
+<script src="js/app.js?v=24"></script>
 </body>
 </html>
