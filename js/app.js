@@ -271,7 +271,7 @@ async function iniciarEnroll(trocaDe,naConta){
     const img=box.querySelector("#mfaQr"); if(mfaEnroll.qr) img.src=mfaEnroll.qr; else img.parentElement.hidden=true;
     box.querySelector("#mfaSegredo").textContent=mfaEnroll.secret;
   }catch(e){
-    if(falhaServico(e)) return mostrarServicoIndisponivel();
+    /* falha ao preparar o QR (ex.: 500 em /auth/v1/factors) NÃO é "serviço fora": mostra o erro com "Agora não", senão o login fica travado sem saída */
     box.innerHTML=`<p class="aviso erro" role="alert">${esc(erroMfa(e,"Não consegui preparar o QR code."))}</p>
       <div class="mfa-acoes"><button class="btn fantasma" type="button" id="mfaAdiar">${naConta?"Voltar":"Agora não"}</button></div>`;
   }
