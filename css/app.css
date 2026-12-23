@@ -631,12 +631,6 @@ body.arrastando::after{content:"Solte o link https para abrir em Novo";position:
 .hoje-mini .hm-slots li{font-size:12px;line-height:1.25;grid-template-columns:38px 8px minmax(0,1fr);gap:6px}
 .hoje-mini .hm-slots b{font-size:14px}
  .hoje-mini .hm-slots .pt{width:8px;height:8px}
-/* nuvem/halo no TEXTO dos itens de Hoje que vão ser postados — não no card, não na Fila */
-.hoje-mini .hm-slots li.cheio:not(.postado) .tx{
-  justify-self:start;width:fit-content;max-width:100%;padding:2px 8px 3px;border-radius:999px;
-  background:radial-gradient(120% 140% at 50% 50%,rgba(246,234,208,.16),rgba(165,214,160,.08) 55%,transparent 72%);
-  box-shadow:0 0 0 1px rgba(246,234,208,.28),0 0 6px 1px rgba(246,234,208,.22),0 0 14px 3px rgba(165,214,160,.28),0 0 26px 6px rgba(165,214,160,.14);
-}
 .hoje-mini .metas-l{margin-top:8px;padding-top:6px;gap:4px}
 .hoje-mini .metas-l div{font-size:11px}
 .hoje-mini .metas-l .bar{height:3px}
@@ -889,7 +883,6 @@ a.h{text-decoration:none;border-bottom:1px dotted var(--borda-forte);justify-sel
   .anel circle.v{transition:none}
   .hoje-mini .hm-canal::before{animation:none!important;background:none}
   .hoje-mini .hm-canal{border-color:color-mix(in srgb,var(--ok) 65%,var(--borda))}
-  .hoje-mini .hm-slots li.cheio:not(.postado) .tx{box-shadow:0 0 0 1px rgba(246,234,208,.35),0 0 8px 2px rgba(165,214,160,.22)}
 }
 
 /* ---------- postados (home/Hoje) e calendário compacto da fila ---------- */
@@ -1007,3 +1000,8 @@ ol.mfa-passos li::marker{color:var(--tung);font-weight:700}
 .mfa-ativar .mfa-acoes{margin-top:14px}
 .mfa-ativar .mfa-manual summary{min-height:40px}
 .mfa-acoes .btn{white-space:nowrap}
+/* Hoje (home): todos os horários no mesmo bloco do postado, nos dois canais */
+.hoje-mini .hm-slots li,.hoje-mini .hm-slots li.passou{opacity:1;align-items:center;min-height:42px;background:rgba(165,214,160,.10);box-shadow:inset 3px 0 0 var(--ok);border-radius:8px;padding:4px 6px 4px 8px}
+.hoje-mini .hm-slots li b{color:var(--ok)}
+.hoje-mini .hm-slots li .tx{color:var(--luz);font-weight:600}
+.hoje-mini .hm-slots li.vago .tx{color:var(--texto-mudo)}

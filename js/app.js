@@ -873,7 +873,7 @@ const contarPostados=(canal,dia)=>postadosDoDia(canal,dia).length;
 const postadosNaSemana=canal=>[...diasDaSemanaSP()].reduce((s,d)=>s+contarPostados(canal,d),0);
 
 /* cadência padrão de exibição (fallback; a agenda e a meta salva continuam valendo) */
-const CADENCIA={curioso:{por_dia:3,horarios:["12:00","15:00","19:00"]},zeca:{por_dia:1,horarios:["21:00"]}};
+const CADENCIA={curioso:{por_dia:3,horarios:["12:00","14:00","19:00"]},zeca:{por_dia:1,horarios:["15:00"]}};
 /* Fila datada só de exibição: NÃO usa hs3d_schedule (isso dispararia os jobs do Mac).
    Fonte 1: data/fila_display.json. Fonte 2 (reserva): "slot AAAA-MM-DD HH:MM" / "Agenda pretendida" no stage_note.
    Se o vídeo já tiver linha em hs3d_schedule (ex.: z01 liberado), a agenda real prevalece e não se duplica. */
@@ -922,7 +922,8 @@ function dadosHoje(){
   const hoje=hojeSP();
   return [...canaisComMeta()].map(([k,c])=>{
     const cad=CADENCIA[k]||{por_dia:0,horarios:[]};
-    const hs=[...new Set([...c.metas.flatMap(m=>m.horarios||[]),...cad.horarios])].sort();
+    const salvos=c.metas.flatMap(m=>m.horarios||[]);
+    const hs=[...new Set(salvos.length?salvos:cad.horarios)].sort();   // a meta salva manda; CADENCIA só quando ela está vazia
     const meta=Math.max(c.metas.reduce((s,m)=>s+(+m.por_dia||0),0),cad.por_dia);
     const ag=agenda.filter(s=>s.channel===k&&diaSP(s.scheduled_at)===hoje);
     const porHora={}; ag.forEach(s=>{const h=fmtHora(s.scheduled_at);(porHora[h]=porHora[h]||[]).push(s);});
