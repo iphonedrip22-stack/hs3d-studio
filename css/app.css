@@ -871,9 +871,9 @@ a.h{text-decoration:none;border-bottom:1px dotted var(--borda-forte);justify-sel
 .rt-sec.semana .rt-card{border-color:rgba(240,169,58,.55)}
 .rt-card:hover{border-color:var(--borda-forte);background:var(--sup-3)}
 .rt-card[aria-pressed=true]{border-color:var(--luz);background:var(--sup-3)}
-.rt-card:focus-visible,.rt-ordem:focus-visible{outline:2px solid var(--tung);outline-offset:2px}
-.rt-ordem{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;min-height:44px;padding:10px 14px;text-align:left;border:1px solid var(--ok);border-radius:var(--r-2);background:none;color:var(--luz);cursor:pointer}
-.rt-ordem span{color:var(--ok);font-size:var(--t-sm)}
+.rt-card:focus-visible,.rt-corr:focus-visible{outline:2px solid var(--tung);outline-offset:2px}
+.rt-corr{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;min-height:44px;padding:10px 14px;text-align:left;border:1px solid var(--borda-forte);border-radius:var(--r-2);background:none;color:var(--luz);cursor:pointer}
+.rt-corr span{color:var(--texto-mudo);font-size:var(--t-sm)}
 .rt-conf{display:grid;gap:var(--s-2);padding:12px 14px;border:1px solid var(--borda-forte);border-radius:var(--r-2);background:var(--sup-1);font-size:var(--t-sm);line-height:1.45}
 .rt-conf.passou{border-color:var(--ok)}
 .rt-conf>b{font-size:var(--t-md)}
