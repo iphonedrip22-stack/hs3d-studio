@@ -846,7 +846,9 @@ function postadosIndex(){
   const refsPainel=new Set();
   videos.filter(v=>v.status==="postado").forEach(v=>{
     (String(v.stage_note||"").match(/https?:\/\/\S+/g)||[]).forEach(u=>refsPainel.add(v.channel+"|"+refPost(u)));
-    const q=quandoPostou(v);
+    let q=quandoPostou(v);
+    /* rede que faltava, completada em outro dia: o vídeo conta só no dia da 1ª publicação (posted_at) */
+    if(q&&v.posted_at&&diaSP(v.posted_at)<q.dia) q={dia:diaSP(v.posted_at),hora:fmtHora(v.posted_at)};
     const ds=q?[q.dia]:[...new Set(agenda.filter(s=>s.video_id===v.id).map(s=>diaSP(s.scheduled_at)))];
     ds.forEach(d=>no(v.channel,d).painel.push({titulo:v.title||v.id,aprox:false,id:v.id,hora:q?q.hora:"",links:linksDoPost(v.stage_note)}));
   });
