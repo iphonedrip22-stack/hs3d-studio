@@ -36,6 +36,7 @@ let postsVid=[],videos=[],decisoes=[],agenda=[],metas=[],metasKv=null,formatos=[
 let canais=[]; /* v9: hs3d_channels (canal novo = 1 linha, sem SQL) */
 let filaDisplay={slots:[]}; /* só exibição; nenhum job de postagem lê isto */
 let semTabelas=false, v2=null, carregouUmaVez=false, telaAtual="fila";
+let validacaoRot=null; /* hs3d_kv "roteiro_validacao": conferência automática do Mac (validar_roteiro.py) */
 let comentRot=[], v8=false; /* v8: migration_v8_roteiro.sql (roteiro_md + hs3d_script_comments + decisões de roteiro) */
 const urlCache={};
 const faltaTabela=e=>e&&/does not exist|schema cache|not find|PGRST205|42P01/i.test(e.message||"");
@@ -460,7 +461,7 @@ async function carregarTudo(){
       $("#vazio").hidden=false;
       $("#vazio").textContent=semTabelas?"As tabelas do painel ainda não foram criadas no Supabase (falta colar o schema.sql no SQL Editor).":"Erro ao carregar a fila: "+r.error.message; }
     else { semTabelas=false; videos=r.data||[]; }
-    const [d,a,m,k,fm,sc,pv,fd,chs]=await Promise.all([
+    const [d,a,m,k,fm,sc,pv,fd,chs,vr]=await Promise.all([
       sb.from("hs3d_decisions").select("*").order("created_at",{ascending:false}).limit(1000),
       sb.from("hs3d_schedule").select("*").order("scheduled_at",{ascending:true}).limit(500),
       sb.from("hs3d_metas").select("*").order("ordem",{ascending:true}).order("created_at",{ascending:true}),
@@ -472,7 +473,8 @@ async function carregarTudo(){
       /* fila só de exibição (data/fila_display.json). Nenhum job de postagem lê este arquivo. */
       fetch("data/fila_display.json?v=1",{cache:"no-store"}).then(r=>r.ok?r.json():{slots:[]}).catch(()=>({slots:[]})),
       /* v9: lista de canais vem do banco; sem a tabela, fica a lista fixa (CANAL) */
-      sb.from("hs3d_channels").select("*").order("ordem",{ascending:true}).order("id",{ascending:true})]);
+      sb.from("hs3d_channels").select("*").order("ordem",{ascending:true}).order("id",{ascending:true}),
+      sb.from("hs3d_kv").select("value").eq("key","roteiro_validacao").maybeSingle()]);
     const fora=[r,d,a,m,k,fm,sc,pv,chs].find(x=>x&&x.error&&falhaServico({status:x.status,name:x.error.name,message:x.error.message}));
     if(fora){ mostrarServicoIndisponivel(); return; }
     aplicarCanais(chs&&!chs.error?chs.data:null);
@@ -485,6 +487,7 @@ async function carregarTudo(){
     v6=!fm.error; formatos=fm.error?[]:(fm.data||[]);
     /* v8 só liga com a tabela nova E a coluna roteiro_md; sem migration a aba volta ao modo antigo */
     comentRot=sc.error?[]:(sc.data||[]);
+    if(vr&&!vr.error) validacaoRot=vr.data?.value||null;
     if(!pv.error){ postsVid=pv.data||[]; postadosCache=null; }
     filaDisplay=(fd&&Array.isArray(fd.slots))?fd:{slots:[]};
     v8=!sc.error&&!semTabelas&&(!videos.length||Object.prototype.hasOwnProperty.call(videos[0],"roteiro_md"));
@@ -544,7 +547,7 @@ async function renderFila(){
     $("#n-"+k).textContent=n?", "+n+" aguardando você":(videos.some(v=>v.channel===k)?", nada aguardando":", sem vídeos ainda");
   }
   bolinha($("#bDesenho"),aguardandoN(canal),"aguardando você");
-  bolinha($("#bRoteiro"),roteirosDe(canal).length,"em roteiro");
+  bolinha($("#bRoteiro"),roteirosDe(canal).length,"esperando você");
   renderContas(); renderRoteiro();
   $$("[data-canal]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.canal===canal));
   const its=videos.filter(v=>v.channel===canal);  // canais nunca se misturam
@@ -586,7 +589,7 @@ async function renderFila(){
   $("#aprovar").textContent=it.status==="aprovado"?"Aprovado ✓":"Aprovar";
   const hs=decisoes.filter(d=>d.video_id===it.id&&VIDEO_DEC.includes(d.decision));
   const auto=it.auto_aprovado?`<div class="aprovado auto"><b>Aprovado automaticamente</b>${it.auto_aprovado_at?" · "+esc(fmtData(it.auto_aprovado_at))+" (Brasília)":""}<br>Formato liberado e o Avaliador aprovou. Ainda dá pra pedir ajuste ou reprovar; reprovar tira a liberação do formato.</div>`:"";
-  $("#hist").innerHTML=auto+(hs.length?hs.map(d=>`<div class="${d.decision}"><b>${DEC[d.decision]||esc(d.decision)}</b> · ${esc(fmtData(d.created_at))} (Brasília)${d.decided_by?" · "+esc(d.decided_by):""}${d.comment?"<br>"+esc(d.comment):""}${d.synced_at?(ehHermes(it.channel)?"<br>✓ entregue ao Hermes":"<br>✓ recebido pelo Mac"):"<br>… aguardando o Mac sincronizar"}</div>`).join(""):"");
+  $("#hist").innerHTML=auto+(hs.length?hs.map(d=>`<div class="${d.decision}"><b>${ehAuto(d)?"Roteiro conferido no automático":DEC[d.decision]||esc(d.decision)}</b> · ${esc(fmtData(d.created_at))} (Brasília)${d.decided_by&&!ehAuto(d)?" · "+esc(d.decided_by):""}${d.comment?"<br>"+esc(d.comment):""}${d.synced_at?(ehHermes(it.channel)?"<br>✓ entregue ao Hermes":"<br>✓ recebido pelo Mac"):"<br>… aguardando o Mac sincronizar"}</div>`).join(""):"");
   renderAgenda(it);
   abrirAgenda(it.status==="aprovado"||it.status==="postado", ultimoVideo!==it.id);
   if(ultimoVideo!==it.id) fecharComent(true);
@@ -1595,7 +1598,7 @@ document.addEventListener("click",e=>{
   const b=e.target.closest("[data-fila]"); if(!b) return;
   const v=videos.find(x=>x.id===b.dataset.fila); if(!v) return;
   const et=etapa(v);
-  if(et==="roteiro"||(!v.preview_path&&et!=="postado")){ rtSel[canal]=v.id; rtLinhaAberta=null; irAba("roteiro"); return; }
+  if(et==="roteiro"||(!v.preview_path&&et!=="postado")){ rtSel[canal]=v.id; rtVer[canal]=gruposRoteiro(canal).de(v)||"novo"; rtLinhaAberta=null; irAba("roteiro"); return; }
   selId[canal]=v.id; $("#coment").value=""; aviso(""); renderFila(); irAba("desenho");
 });
 /* "+ Conta" leva ao formulário que já existe em Números › Adicionar conta, com o canal escolhido */
@@ -1614,14 +1617,37 @@ document.addEventListener("click",e=>{
    "Enviar ideia" grava decision='ideia_roteiro' (o item NÃO volta pra edição);
    comentário por linha vai pra hs3d_script_comments. O Mac entrega tudo em painel/ROTEIRO_PAINEL.md.
    Sem a v8: modo antigo (só título/trecho do NOTAS.md, ideia = pedido de ajuste, aprovar/comentar desligados). */
-function roteirosDe(ch){ return videos.filter(v=>v.channel===ch&&v.status!=="postado"&&etapa(v)==="roteiro"); }
-/* tudo que tem roteiro (inclusive postado, só leitura) ou está em roteiro/sem vídeo: roteiro › outros na fila › postados, mais recente primeiro */
+/* 27/12/2026: a lista principal só mostra roteiro novo esperando aprovação. O resto fica no Histórico (nada é apagado):
+   ordem = aprovado pelo automático, esperando mandar produzir · aprovado = aprovado ou em produção · postado ·
+   copia = registro antigo de episódio que já existe pronto · vaga = horário reservado sem roteiro de verdade. */
+const RT_GRUPOS=[["ordem","Esperando sua ordem"],["aprovado","Aprovados e em produção"],["postado","Postados"],["copia","Cópias antigas"],["vaga","Vagas sem roteiro"]];
+const AUTOR_AUTO="automatico@worker.hs3d";
+const ehAuto=d=>d.decision==="roteiro_aprovado"&&d.decided_by===AUTOR_AUTO;
 function quando(v){ return +new Date(v.roteiro_at||v.produced_at||0); }
-function itensRoteiro(ch){
-  const g=v=>{const e=etapa(v); return e==="roteiro"?0:e==="postado"?2:1;};
-  return videos.filter(v=>v.channel===ch&&(v.roteiro_md||trechoRoteiro(v.notes_md)||etapa(v)==="roteiro"||(!v.preview_path&&v.status!=="postado")))
-    .sort((a,b)=>g(a)-g(b)||quando(b)-quando(a));
+const baseRot=id=>String(id).split("/").pop().replace(/_envio$/,"");
+function gruposRoteiro(ch){
+  const its=videos.filter(v=>v.channel===ch), usos={}, prontos={};
+  its.forEach(v=>{ if(v.roteiro_md) usos[v.roteiro_md]=(usos[v.roteiro_md]||0)+1; if(etapa(v)!=="roteiro") prontos[baseRot(v.id)]=v; });
+  const generico=v=>!!v.roteiro_md&&usos[v.roteiro_md]>1; // mesmo texto em vários episódios = arquivo geral da pasta, não o roteiro dele
+  const copiaDe=v=>etapa(v)==="roteiro"?prontos[baseRot(v.id)]||null:null;
+  const de=v=>{
+    const e=etapa(v), tem=!!((v8&&v.roteiro_md&&!generico(v))||trechoRoteiro(v.notes_md));
+    if(e==="postado") return v.roteiro_md||trechoRoteiro(v.notes_md)?"postado":null;
+    if(e!=="roteiro") return v.roteiro_md||trechoRoteiro(v.notes_md)||!v.preview_path?"aprovado":null;
+    if(copiaDe(v)) return "copia";
+    if(!tem) return "vaga";
+    const ap=v8?aprovacaoRoteiro(v):null;
+    return ap&&!ap.mudou?(ap.auto?"ordem":"aprovado"):"novo";
+  };
+  const g={novo:[],ordem:[],aprovado:[],postado:[],copia:[],vaga:[]};
+  its.forEach(v=>{ const k=de(v); if(k) g[k].push(v); });
+  Object.values(g).forEach(l=>l.sort((a,b)=>quando(b)-quando(a)));
+  return {g,de,copiaDe,generico};
 }
+function roteirosDe(ch){ return gruposRoteiro(ch).g.novo; }
+/* segunda-feira desta semana, em Brasília */
+function inicioSemana(){ const d=new Date(hojeSP()+"T12:00:00Z"); d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7); return d.toISOString().slice(0,10); }
+const destaSemana=v=>!!v.roteiro_at&&diaSP(v.roteiro_at)>=inicioSemana();
 /* trecho "## Roteiro" do NOTAS.md, se houver: só o que o Mac sincronizou */
 function trechoRoteiro(md){
   const ls=String(md||"").split(/\r?\n/), i=ls.findIndex(l=>/^#{1,4}\s*.*roteiro/i.test(l));
@@ -1636,53 +1662,97 @@ function linhasRoteiro(t){
   if(ls.length<=2&&ls.join(" ").length>160) ls=ls.flatMap(l=>l.split(/(?<=[.!?…])\s+(?=\S)/).map(x=>x.trim()).filter(Boolean));
   return ls.length?ls:null;
 }
-const rtSel={curioso:null,zeca:null}; let roteiroVisto="", rtVistoId=null, rtLinhaAberta=null;
+const rtSel={curioso:null,zeca:null}, rtVer={}; let roteiroVisto="", rtVistoId=null, rtLinhaAberta=null;
 const ICON_COM=`<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>`;
+/* a aprovação de quem usa o painel vale mais que a do automático */
 function aprovacaoRoteiro(it){
-  const ap=decisoes.find(d=>d.video_id===it.id&&d.decision==="roteiro_aprovado");
-  if(!ap) return null;
-  const mudou=it.roteiro_at&&new Date(it.roteiro_at)>new Date(ap.created_at);
-  return {d:ap,mudou};
+  const aps=decisoes.filter(d=>d.video_id===it.id&&d.decision==="roteiro_aprovado")
+    .map(d=>({d,auto:ehAuto(d),mudou:!!it.roteiro_at&&new Date(it.roteiro_at)>new Date(d.created_at)}));
+  return aps.find(a=>!a.auto&&!a.mudou)||aps.find(a=>!a.mudou)||aps.find(a=>!a.auto)||aps[0]||null;
+}
+/* o que o Mac conferiu sozinho: motivo de cada item que ficou para você */
+function conferenciaHTML(it,g){
+  if(!validacaoRot||!["novo","ordem"].includes(g)) return "";
+  if(!(validacaoRot.canais||[]).includes(it.channel))
+    return `<div class="rt-conf"><b>Este roteiro espera você</b><p>O automático ainda não confere ${esc(CANAL[it.channel]||it.channel)}: não existe padrão escrito para este canal.</p></div>`;
+  const c=(validacaoRot.itens||{})[it.id];
+  if(!c||(c.roteiro_at&&it.roteiro_at&&+new Date(c.roteiro_at)!==+new Date(it.roteiro_at)))
+    return `<div class="rt-conf"><b>Conferência automática a caminho</b><p>O Mac confere este roteiro em alguns minutos.</p></div>`;
+  const cs=c.criterios||[], nao=cs.filter(x=>!x.ok), sim=cs.filter(x=>x.ok);
+  const li=x=>`<li class="${x.ok?"ok":"nao"}"><b>${esc(x.nome)}</b><span>${esc(x.txt)}</span></li>`;
+  const tit=g==="ordem"?"Aprovado no automático. Só vai para produção quando você mandar."
+    :nao.length?`Ficou para você: ${nao.length} de ${cs.length} itens não passaram`:"Cumpre todos os padrões";
+  return `<div class="rt-conf${g==="ordem"?" passou":""}"><b>${tit}</b>${nao.length?`<ul>${nao.map(li).join("")}</ul>`:""}
+    ${sim.length?`<details><summary>Ver ${sim.length===1?"o item que passou":`os ${sim.length} itens que passaram`}</summary><ul>${sim.map(li).join("")}</ul></details>`:""}</div>`;
+}
+function cartaoRoteiro(v,sel){
+  const c=(validacaoRot?.itens||{})[v.id], n=c?(c.criterios||[]).filter(x=>!x.ok).length:0;
+  return `<button type="button" class="rt-card" data-rt="${esc(v.id)}" aria-pressed="${v.id===sel}"><small>${v.episode?`${esc(v.episode)} · `:""}${v.roteiro_at?esc(fmtData(v.roteiro_at)):"sem data"}</small><b>${esc(v.title||"Sem título ainda")}</b>${n?`<span>${n} ${n>1?"itens":"item"} para você ver</span>`:""}</button>`;
+}
+/* topo da aba: roteiros novos (os desta semana na frente) ou o Histórico, por grupo */
+function listaRoteiro(G,ver,lista,sel){
+  if(ver==="novo"){
+    const sem=lista.filter(destaSemana), ant=lista.filter(v=>!destaSemana(v));
+    const nHist=RT_GRUPOS.reduce((n,[k])=>n+G.g[k].length,0), ord=G.g.ordem.length;
+    const bloco=(t,l,cl)=>l.length?`<section class="rt-sec ${cl}"><h4>${t} <i>${l.length}</i></h4><div class="rt-itens rt-cards" role="group" aria-label="${t}">${l.map(v=>cartaoRoteiro(v,sel)).join("")}</div></section>`:"";
+    return `<div class="rt-topo"><h3>${lista.length?`${lista.length} ${lista.length>1?"roteiros esperam":"roteiro espera"} você`:"Nenhum roteiro espera você"}</h3>${nHist?`<button type="button" class="btn sm fantasma" data-rtver="hist">Histórico (${nHist})</button>`:""}</div>
+      ${ord?`<button type="button" class="rt-ordem" data-rtver="ordem"><b>${ord} ${ord>1?"roteiros aprovados":"roteiro aprovado"} no automático</b><span>${ord>1?"Esperam":"Espera"} sua ordem para renderizar. Ver</span></button>`:""}
+      ${bloco("Desta semana",sem,"semana")}${bloco(sem.length?"Mais antigos":"De outras semanas",ant,"")}`;
+  }
+  return `<div class="rt-topo"><h3>Histórico</h3><button type="button" class="btn sm fantasma" data-rtver="novo">Voltar aos novos (${G.g.novo.length})</button></div>
+    <div class="chips rt-grupos" role="group" aria-label="Grupos do histórico">${RT_GRUPOS.filter(([k])=>G.g[k].length).map(([k,n])=>`<button type="button" data-rtver="${k}" aria-pressed="${k===ver}">${n} (${G.g[k].length})</button>`).join("")}</div>
+    <div class="rt-itens rt-cards" role="group" aria-label="Roteiros do grupo">${lista.map(v=>`<button type="button" class="rt-card" data-rt="${esc(v.id)}" aria-pressed="${v.id===sel}"><small>${v.episode?esc(v.episode)+" · ":""}${esc(ETIQ[etapa(v)]||"")}</small><b>${esc(v.title||"Sem título ainda")}</b></button>`).join("")}</div>`;
 }
 function renderRoteiro(animar){
   const box=$("#roteiroBox"); if(!box||aba!=="roteiro"&&!animar) return;
   if(!carregouUmaVez){ box.innerHTML=skel(2); return; }
-  const its=itensRoteiro(canal);
+  const G=gruposRoteiro(canal);
+  let ver=rtVer[canal]||"novo";
+  if(ver!=="novo"&&!(G.g[ver]||[]).length) ver=RT_GRUPOS.map(x=>x[0]).find(k=>G.g[k].length)||"novo";
+  rtVer[canal]=ver;
+  const its=G.g[ver];
   if(!its.length){
-    const h=`<p class="vazio-mini rt-vazio"><b>Nenhum roteiro em andamento em ${esc(CANAL[canal]||canal)}</b>Quando o Roteirista começar um episódio, ele aparece aqui.<button class="btn sm fantasma" type="button" data-ir="novo" data-novo="nova">Escrever do zero</button></p>`;
+    const h=`${listaRoteiro(G,ver,its,null)}<p class="vazio-mini rt-vazio"><b>Tudo em dia em ${esc(CANAL[canal]||canal)}</b>Quando o Roteirista salvar um roteiro novo, ele aparece aqui.<button class="btn sm fantasma" type="button" data-ir="novo" data-novo="nova">Escrever do zero</button></p>`;
     if(roteiroVisto!==h){ roteiroVisto=h; rtVistoId=null; box.innerHTML=h; stagger(box); } return;
   }
-  if(!its.find(v=>v.id===rtSel[canal])) rtSel[canal]=its[0].id;
+  if(!its.find(v=>v.id===rtSel[canal])) rtSel[canal]=(ver==="novo"&&its.find(destaSemana)||its[0]).id;
   const it=its.find(v=>v.id===rtSel[canal]), e=etapa(it);
+  const parado=ver==="copia"||ver==="vaga", outro=G.copiaDe(it); // sem botão de aprovar
   // não redesenha enquanto você digita (ideia ou comentário de linha)
   const ae=document.activeElement;
   if(ae&&(ae.id==="rtIdeia"||ae.classList?.contains("rt-ctxt"))) return;
   const rascunho=$("#rtIdeia")?.value||"", rascLinha=$(".rt-ctxt")?.value||"";
-  const doMac=v8&&it.roteiro_md?linhasRoteiro(it.roteiro_md):null;
+  const doMac=v8&&it.roteiro_md&&!(ver==="vaga")?linhasRoteiro(it.roteiro_md):null;
   const linhas=doMac||trechoRoteiro(it.notes_md);
   const coms=v8?comentRot.filter(c=>c.video_id===it.id):[];
   const porLinha={}; coms.forEach(c=>{(porLinha[c.linha]=porLinha[c.linha]||[]).unshift(c);});
   const ds=decisoes.filter(d=>d.video_id===it.id&&d.comment&&(v8?d.decision==="ideia_roteiro"||d.decision==="ajuste":true));
   const ap=v8?aprovacaoRoteiro(it):null;
   const postado=e==="postado";  // já postado: só leitura
-  const podeComentar=v8&&!!doMac&&!postado;
+  const podeComentar=v8&&!!doMac&&!postado&&!parado;
   if(rtLinhaAberta&&(rtLinhaAberta.id!==it.id||!podeComentar||rtLinhaAberta.n>(doMac||[]).length)) rtLinhaAberta=null;
   const fonte=doMac?`${esc(it.roteiro_fonte||"roteiro")}${it.roteiro_at?" · salvo no Mac "+esc(fmtData(it.roteiro_at)):""}`:"Trecho “Roteiro” do NOTAS.md do episódio.";
-  const semTexto=v8?`<p class="rt-sem">O Mac ainda não achou o arquivo de roteiro deste episódio. Assim que o Roteirista salvar o <code>roteiro.txt</code> na pasta do episódio, o texto inteiro aparece aqui (em até 2 min).</p>`
+  const avisoTexto=ver==="copia"?`Registro antigo. A versão que vale é “${esc(outro?.title||outro?.id||"")}”, ${esc((ETIQ[outro?etapa(outro):""]||"").toLowerCase())}.`
+    :doMac&&G.generico(it)?"Este mesmo texto aparece em outros episódios. É provável que não seja o roteiro certo deste.":"";
+  const semTexto=ver==="vaga"?`<p class="rt-sem">Horário reservado, ainda sem roteiro. Quando o Roteirista salvar o texto deste episódio, ele vai para a lista de novos.</p>`
+    :v8?`<p class="rt-sem">O Mac ainda não achou o arquivo de roteiro deste episódio. Assim que o Roteirista salvar o <code>roteiro.txt</code> na pasta do episódio, o texto inteiro aparece aqui (em até 2 min).</p>`
     :`<p class="rt-sem">O texto completo do roteiro ainda não vem para o painel. Por enquanto só chega o título (a 1ª frase do roteiro.txt).</p>`;
   const li=(l,i)=>{ const n=i+1, cs=porLinha[n]||[], aberta=rtLinhaAberta&&rtLinhaAberta.id===it.id&&rtLinhaAberta.n===n;
     return `<li class="${cs.length?"tem-com":""}${aberta?" aberta":""}"><span>${esc(l)}</span>${podeComentar?`<button type="button" class="rt-lc" data-ln="${n}" aria-expanded="${aberta}" aria-label="Comentar a linha ${n}${cs.length?` (${cs.length} comentário${cs.length>1?"s":""})`:""}" title="Comentar esta linha">${ICON_COM}${cs.length?`<b>${cs.length}</b>`:""}</button>`:""}
       ${cs.length?`<div class="rt-lcoms">${cs.map(c=>`<p><small>você · ${esc(fmtData(c.created_at))}${c.synced_at?" · ✓ entregue":" · aguardando o Mac"}</small>${esc(c.comentario)}</p>`).join("")}</div>`:""}
       ${aberta?`<div class="rt-lform"><label class="sr" for="rtC${n}">Comentário da linha ${n}</label><textarea id="rtC${n}" class="rt-ctxt" maxlength="2000" placeholder="O que mudar nesta linha?">${esc(rascLinha)}</textarea><div><button type="button" class="btn sm meio" data-lenviar="${n}">Comentar linha ${n}</button><button type="button" class="btn sm fantasma" data-lfechar>Cancelar</button></div></div>`:""}</li>`; };
   const btnAprovar=postado?`<button class="btn sm" type="button" disabled title="Episódio já postado: só leitura">Aprovar roteiro</button>`
+    :parado?""
+    :ap&&!ap.mudou&&ap.auto?`<button class="btn sm" type="button" id="rtAprovar">Mandar produzir</button>`
     :!v8
     ?`<button class="btn sm" type="button" disabled title="Falta rodar a migration_v8_roteiro.sql no Supabase. “Aprovar” do vídeo significaria aprovado para postar, por isso aqui fica desligado.">Aprovar roteiro <span class="selo fila">em breve</span></button>`
     :ap&&!ap.mudou?`<button class="btn sm" type="button" id="rtAprovar" disabled>Roteiro aprovado ✓ <span class="selo voce">${esc(fmtData(ap.d.created_at))}</span></button>`
     :`<button class="btn sm" type="button" id="rtAprovar"${doMac?"":` disabled title="Aprovar fica disponível quando o texto do roteiro chegar do Mac."`}>${ap?"Aprovar nova versão do roteiro":"Aprovar roteiro"}</button>`;
-  const h=`${its.length>1?`<div class="chips rt-itens" role="group" aria-label="Episódios com roteiro">${its.map(v=>`<button type="button" data-rt="${esc(v.id)}" aria-pressed="${v.id===it.id}">${esc(v.episode||v.title)}${etapa(v)==="postado"?" · postado":""}</button>`).join("")}</div>`:""}
+  const h=`${listaRoteiro(G,ver,its,it.id)}
     <div class="rt-cab"><b>${esc(it.title||"Sem título ainda")}</b>${it.episode?`<span>${esc(it.episode)}</span>`:""}<span class="selo ${e==="roteiro"?"voce":"fila"}${postado?" postado":""}">${esc(ETIQ[e]||e)}</span>
-      ${ap?`<span class="selo ${ap.mudou?"fila":"voce"}">${ap.mudou?"roteiro mudou depois da aprovação":"roteiro aprovado"}</span>`:""}
-      ${it.stage_note?`<p class="rt-nota">${esc(it.stage_note)}</p>`:""}</div>
+      ${ap?`<span class="selo ${ap.mudou?"fila":"voce"}">${ap.mudou?"roteiro mudou depois da aprovação":ap.auto?"aprovado no automático":"roteiro aprovado"}</span>`:""}
+      ${avisoTexto?`<p class="rt-nota">${avisoTexto}</p>`:""}${it.stage_note?`<p class="rt-nota">${esc(it.stage_note)}</p>`:""}</div>
+    ${conferenciaHTML(it,ver)}
     <div class="rt-cols">
       <div class="rt-col">
         <header><span class="av ag" aria-hidden="true">R</span><b>${doMac?"Roteiro":"Rascunho do roteirista"}</b><small>${doMac&&it.roteiro_at?esc(fmtData(it.roteiro_at)):it.produced_at?esc(fmtData(it.produced_at)):"agente"}</small></header>
@@ -1725,6 +1795,9 @@ function erroV8(error){
   return m;
 }
 $("#roteiroBox").addEventListener("click",async e=>{
+  const vb=e.target.closest("[data-rtver]");
+  if(vb){ const k=vb.dataset.rtver, g=gruposRoteiro(canal).g; rtVer[canal]=k==="hist"?(RT_GRUPOS.map(x=>x[0]).find(x=>g[x].length)||"novo"):k;
+    rtLinhaAberta=null; roteiroVisto=""; renderRoteiro(true); $("#roteiroBox .rt-topo button")?.focus({preventScroll:true}); return; }
   const c=e.target.closest("[data-rt]"); if(c){ rtSel[canal]=c.dataset.rt; rtLinhaAberta=null; renderRoteiro(true); return; }
   const it=videos.find(v=>v.id===rtSel[canal]), msg=$("#rtMsg");
   if(!it||etapa(it)==="postado") return;  // postado: só leitura
@@ -1749,12 +1822,13 @@ $("#roteiroBox").addEventListener("click",async e=>{
   const ab=e.target.closest("#rtAprovar");
   if(ab&&!ab.disabled){
     if(!v8) return;
-    if(!confirm(`Aprovar o ROTEIRO de “${it.title||it.episode}”?\n\nIsso aprova só o texto pra seguir pra produção. Não aprova o vídeo e não libera postagem.`)) return;
+    const auto=aprovacaoRoteiro(it), ordem=!!auto&&auto.auto&&!auto.mudou;
+    if(!confirm(ordem?`Mandar produzir “${it.title||it.episode}”?\n\nO roteiro vai para voz e render. Não aprova o vídeo e não libera postagem.`:`Aprovar o ROTEIRO de “${it.title||it.episode}”?\n\nIsso aprova só o texto pra seguir pra produção. Não aprova o vídeo e não libera postagem.`)) return;
     ab.disabled=true; ab.classList.add("carregando");
     const {error}=await sb.from("hs3d_decisions").insert({video_id:it.id,channel:it.channel,decision:"roteiro_aprovado",comment:null});
     ab.disabled=false; ab.classList.remove("carregando");
     if(error){ msg.className="aviso erro"; msg.textContent="Não consegui aprovar: "+erroV8(error); return; }
-    pulso(ab); toast("Roteiro aprovado. O Mac avisa o Roteirista em até 2 min."); roteiroVisto=""; await carregarTudo(); return;
+    pulso(ab); toast(ordem?"Mandado para produção. O Mac avisa a equipe em alguns minutos.":"Roteiro aprovado e guardado no Histórico. O Mac avisa o Roteirista em até 2 min."); roteiroVisto=""; await carregarTudo(); return;
   }
   /* ideia pro roteirista */
   const btn=e.target.closest("#rtEnviar"); if(!btn) return;
