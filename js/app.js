@@ -8,7 +8,9 @@ const httpsUrl=u=>{try{const x=new URL(String(u||""));return x.protocol==="https
 if(window.top!==window.self){try{window.top.location=window.self.location.href;}catch(e){document.documentElement.innerHTML="";throw new Error("frame");}}
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ST={aguardando:"Aguardando aprovação",aprovado:"Aprovado",reprovado:"Reprovado",postado:"Postado"};
-const CANAL={curioso:"O Curioso",zeca:"Missão Zeca",iasm:"IA Sem Manual"};
+/* canal iasm virou Lendas do Zero (28/12/2026): o que é do formato antigo e não saiu fica no banco, fora da tela */
+const ANTIGO_IASM=v=>v.status!=="postado"&&/^iasm\/(r\d+|mapa-0612)\//.test(v.id||"");
+const CANAL={curioso:"O Curioso",zeca:"Missão Zeca",iasm:"Lendas do Zero"};
 const PLAT={instagram:"Instagram",tiktok:"TikTok",youtube:"YouTube"};
 const ETAPAS=[["roteiro","Roteiro"],["edicao","Edição"],["avaliador","Avaliador"],["aguardando","Você"],["aprovado","Aprovado"],["agendado","Agenda"],["postado","Postado"]];
 const ETIQ={roteiro:"Roteiro",edicao:"Edição",avaliador:"No Avaliador",aguardando:"Aguardando você",aprovado:"Aprovado",agendado:"Agendado",postado:"Postado"};
@@ -460,7 +462,7 @@ async function carregarTudo(){
     if(r.error){ semTabelas=faltaTabela(r.error); videos=[];
       $("#vazio").hidden=false;
       $("#vazio").textContent=semTabelas?"As tabelas do painel ainda não foram criadas no Supabase (falta colar o schema.sql no SQL Editor).":"Erro ao carregar a fila: "+r.error.message; }
-    else { semTabelas=false; videos=r.data||[]; }
+    else { semTabelas=false; videos=(r.data||[]).filter(v=>!ANTIGO_IASM(v)); }
     const [d,a,m,k,fm,sc,pv,fd,chs,vr]=await Promise.all([
       sb.from("hs3d_decisions").select("*").order("created_at",{ascending:false}).limit(1000),
       sb.from("hs3d_schedule").select("*").order("scheduled_at",{ascending:true}).limit(500),

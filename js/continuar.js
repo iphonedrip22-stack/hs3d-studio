@@ -234,7 +234,7 @@ function cardIasm(ch,v,t,ped){
       <div class="cp-sinais"><h4>Temas mais pedidos nos comentários ${acoesLeitura(ch,t)}</h4>${temas}
         <p class="cp-ap-nota">Esses pedidos sugerem o campo abaixo. 1 pedido por pessoa.</p>${falhaLeitura(t)}${avisoBanco()}</div>
       <label class="cp-campo${andamento?" enviado":""}"><span>${andamento?"Temas enviados":"Próximos temas"}</span>
-        <input id="cpCampo" type="text" maxlength="2000" placeholder="Ex.: agentes autônomos, MCP"${andamento?" readonly disabled":""} value="${esc(campoValor(ch,t,ped))}">
+        <input id="cpCampo" type="text" maxlength="2000" placeholder="Ex.: Marta, LeBron James"${andamento?" readonly disabled":""} value="${esc(campoValor(ch,t,ped))}">
         ${!andamento&&t?.sugestao_texto?`<small class="cp-sugestao">Sugestão a partir dos comentários. Você pode editar antes de continuar.</small>`:""}</label>
       ${andamento?andamentoHTML(ch,ped):""}
       <div class="cp-acoes simples"><p class="nota">${andamento?"O botão fica desligado enquanto a produção roda, para não disparar duas vezes.":"O clique registra o pedido. Nada é renderizado nem postado sozinho."}</p>
