@@ -1037,3 +1037,13 @@ ol.mfa-passos li::marker{color:var(--tung);font-weight:700}
 .hoje-mini .hm-slots li b{color:var(--ok)}
 .hoje-mini .hm-slots li .tx{color:var(--luz);font-weight:600}
 .hoje-mini .hm-slots li.vago .tx{color:var(--texto-mudo)}
+/* Hoje (home): cor por situação da postagem */
+.hoje-mini .hm-slots li.st-verde{--st:var(--ok)}
+.hoje-mini .hm-slots li.st-amarelo{--st:#ffd23f}
+.hoje-mini .hm-slots li.st-vermelho{--st:#ff5c5c}
+.hoje-mini .hm-slots li[class*="st-"],.hoje-mini .hm-slots li[class*="st-"].passou{opacity:1;background:color-mix(in srgb,var(--st) 14%,transparent);box-shadow:inset 3px 0 0 var(--st)}
+.hoje-mini .hm-slots li[class*="st-"] b{color:var(--st)}
+.hoje-mini .hm-slots li[class*="st-"] .pt{background:var(--st);border:0;box-shadow:0 0 0 3px color-mix(in srgb,var(--st) 25%,transparent)}
+.hoje-mini .hm-slots li[class*="st-"] :is(.post-tag,.ag-tag,.erro-tag){background:var(--st);color:var(--breu);font-weight:700;font-style:normal;font-size:11px;padding:1px 6px;border-radius:999px;white-space:nowrap}
+.hoje-mini .hm-slots li.vago,.hoje-mini .hm-slots li.vago.passou{background:rgba(255,255,255,.04);box-shadow:inset 3px 0 0 var(--apagado)}
+.hoje-mini .hm-slots li.vago b{color:var(--fosco)}

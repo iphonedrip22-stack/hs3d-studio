@@ -454,6 +454,7 @@ async function mostrarAlerta(){
 
 /* ---------- dados ---------- */
 let carregando=false;
+let postagemKv=null;
 async function carregarTudo(){
   if(carregando) return; carregando=true;
   try{
@@ -463,7 +464,7 @@ async function carregarTudo(){
       $("#vazio").hidden=false;
       $("#vazio").textContent=semTabelas?"As tabelas do painel ainda não foram criadas no Supabase (falta colar o schema.sql no SQL Editor).":"Erro ao carregar a fila: "+r.error.message; }
     else { semTabelas=false; videos=(r.data||[]).filter(v=>!ANTIGO_IASM(v)); }
-    const [d,a,m,k,fm,sc,pv,fd,chs,vr]=await Promise.all([
+    const [d,a,m,k,fm,sc,pv,fd,chs,vr,pg]=await Promise.all([
       sb.from("hs3d_decisions").select("*").order("created_at",{ascending:false}).limit(1000),
       sb.from("hs3d_schedule").select("*").order("scheduled_at",{ascending:true}).limit(500),
       sb.from("hs3d_metas").select("*").order("ordem",{ascending:true}).order("created_at",{ascending:true}),
@@ -476,7 +477,8 @@ async function carregarTudo(){
       fetch("data/fila_display.json?v=1",{cache:"no-store"}).then(r=>r.ok?r.json():{slots:[]}).catch(()=>({slots:[]})),
       /* v9: lista de canais vem do banco; sem a tabela, fica a lista fixa (CANAL) */
       sb.from("hs3d_channels").select("*").order("ordem",{ascending:true}).order("id",{ascending:true}),
-      sb.from("hs3d_kv").select("value").eq("key","roteiro_validacao").maybeSingle()]);
+      sb.from("hs3d_kv").select("value").eq("key","roteiro_validacao").maybeSingle(),
+      sb.from("hs3d_kv").select("value").eq("key","postagem").maybeSingle()]);
     const fora=[r,d,a,m,k,fm,sc,pv,chs].find(x=>x&&x.error&&falhaServico({status:x.status,name:x.error.name,message:x.error.message}));
     if(fora){ mostrarServicoIndisponivel(); return; }
     aplicarCanais(chs&&!chs.error?chs.data:null);
@@ -490,6 +492,7 @@ async function carregarTudo(){
     /* v8 só liga com a tabela nova E a coluna roteiro_md; sem migration a aba volta ao modo antigo */
     comentRot=sc.error?[]:(sc.data||[]);
     if(vr&&!vr.error) validacaoRot=vr.data?.value||null;
+    if(pg&&!pg.error) postagemKv=pg.data?.value||null;
     if(!pv.error){ postsVid=pv.data||[]; postadosCache=null; }
     filaDisplay=(fd&&Array.isArray(fd.slots))?fd:{slots:[]};
     v8=!sc.error&&!semTabelas&&(!videos.length||Object.prototype.hasOwnProperty.call(videos[0],"roteiro_md"));
@@ -1015,6 +1018,21 @@ function renderHoje(){
 }
 /* Hoje condensado na home: mesmos dados, uma linha por horário. Só anima na primeira vez (o painel se redesenha a cada 60 s). */
 let hojeMiniVisto=false;
+/* cores dos blocos do Hoje: verde = saiu em todas as redes; amarelo = ainda vai sair; vermelho = passou a folga e falta rede */
+const FOLGA_POST=45, FOLGA_NATIVO=180; // minutos; "nativo" = programado na própria rede, confirmado depois
+function estadoPost(s,v,agoraMin){
+  if(!s.post&&!s.its.length&&!s.fila) return {cor:"",faltam:[]};
+  const ok=new Set();
+  ((s.post&&s.post.links)||[]).forEach(l=>ok.add(l.plat));
+  if(v){ linksDoPost(v.stage_note).forEach(l=>ok.add(l.plat)); Object.keys(v.post_urls||{}).forEach(p=>ok.add(p)); }
+  const robo=(postagemKv&&postagemKv.itens)||[];   // resultado que o Mac envia (inclui "link pendente")
+  s.its.forEach(i=>{ if(robo.some(r=>r.id===i.id&&r.estado==="postado")) ok.add(i.platform); });
+  const faltam=[...new Set(s.its.map(i=>i.platform))].filter(p=>!ok.has(p));
+  if((s.post||s.its.length)&&!faltam.length) return {cor:"st-verde",faltam};
+  const nativo=!!faltam.length&&s.its.filter(i=>faltam.includes(i.platform)).every(i=>/^nativo/i.test(i.note||""));
+  const atraso=agoraMin-minutos(s.h);
+  return {cor:atraso>(nativo?FOLGA_NATIVO:FOLGA_POST)?"st-vermelho":"st-amarelo",faltam,conferir:nativo&&atraso>0};
+}
 function renderHojeMini(){
   const box=$("#hojeMini"), agoraMin=agoraMinSP();
   $("#hojeMiniData").textContent=new Date().toLocaleDateString("pt-BR",{timeZone:TZ,weekday:"long",day:"2-digit",month:"2-digit"});
@@ -1031,8 +1049,10 @@ function renderHojeMini(){
       const passou=minutos(s.h)<agoraMin;
       const v=s.its.length?videos.find(x=>x.id===s.its[0].video_id):null;
       const fv=s.fila?(videos.find(x=>x.id===s.fila.id)||{title:s.fila.title}):null;
-      const txt=s.post?`${esc(s.post.titulo)} <em class="post-tag">postado${s.post.hora?" "+esc(s.post.hora):""}</em>${linksHTML(s.post)}`:v?`${esc(v.title)} <em class="ag-tag">${passou?"não saiu":"agendado"}</em>`:s.its.length?(passou?"Agendado, não saiu":"Agendado"):fv?`${esc(fv.title||s.fila.title||s.fila.episode)} <em class="fila-tag">${s.fila.aguarda?"espera aprovação":"na fila"}</em>`:passou?"Vago, já passou":"Vago";
-      return `<li class="${s.post||s.its.length||s.fila?"cheio":"vago"}${s.post?" postado":""}${s.fila&&!s.post&&!s.its.length?" fila":""}${passou?" passou":""}${s===proxima?" agora":""}"><b>${esc(s.h)}</b><span class="pt"></span><span class="tx">${txt}${s===proxima&&!s.post?` <em class="agora-tag">próximo</em>`:""}</span></li>`;}).join("");
+      const est=estadoPost(s,v,agoraMin);
+      const erro=est.cor==="st-vermelho"?` <em class="erro-tag">${est.faltam.length?"erro: "+esc(est.faltam.map(p=>PLAT[p]||p).join(", ")):"não saiu"}</em>`:"";
+      const txt=s.post?`${esc(s.post.titulo)} <em class="post-tag">postado${s.post.hora?" "+esc(s.post.hora):""}</em>${linksHTML(s.post)}`:v?`${esc(v.title)} ${erro||`<em class="ag-tag">${est.cor==="st-verde"?"postado":est.conferir?"conferindo":"agendado"}</em>`}`:s.its.length?(passou?"Agendado, não saiu":"Agendado"):fv?`${esc(fv.title||s.fila.title||s.fila.episode)} <em class="fila-tag">${s.fila.aguarda?"espera aprovação":"na fila"}</em>`:passou?"Vago, já passou":"Vago";
+      return `<li class="${s.post||s.its.length||s.fila?"cheio":"vago"}${s.post?" postado":""}${s.fila&&!s.post&&!s.its.length?" fila":""}${passou?" passou":""}${s===proxima?" agora":""} ${est.cor}"><b>${esc(s.h)}</b><span class="pt"></span><span class="tx">${txt}${s.post||!v?erro:""}${s===proxima&&!s.post?` <em class="agora-tag">próximo</em>`:""}</span></li>`;}).join("");
         const sem=postadosNaSemana(k);
     const fila=videos.filter(v=>v.channel===k&&v.status==="aprovado").length;
     const pct=meta?Math.min(1,feitos/meta):0;
